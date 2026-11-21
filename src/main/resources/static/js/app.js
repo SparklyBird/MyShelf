@@ -515,10 +515,31 @@ function createItem(anime) {
 function openModal(id) { document.getElementById(id).classList.remove('hidden'); }
 function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
 
+// Favorites are added ONLY via the "Add to Favorites" button in the detail modal,
+// so FAVORITE is never a selectable option in the add / edit / move / paste dropdowns.
+const ASSIGNABLE_STATUSES = ['WATCHING', 'WILL_WATCH', 'WATCHED', 'DROPPED'];
+function assignableStatus(status) {
+  return ASSIGNABLE_STATUSES.includes(status) ? status : 'WATCHING';
+}
+
+// A favorite entry keeps its status when edited: show it locked instead of selectable.
+function setEditStatus(status) {
+  const sel = document.getElementById('fStatus');
+  sel.querySelector('option[value="FAVORITE"]')?.remove();
+  if (status === 'FAVORITE') {
+    sel.add(new Option('Favorite', 'FAVORITE'));
+    sel.value = 'FAVORITE';
+    sel.disabled = true;
+  } else {
+    sel.disabled = false;
+    sel.value = assignableStatus(status);
+  }
+}
+
 function openAddModal() {
   S.editingId=null; clearForm(); clearTenrai();
   document.getElementById('editModalTitle').textContent='Add Anime';
-  document.getElementById('fStatus').value=S.status;
+  setEditStatus(assignableStatus(S.status));
   document.getElementById('dupeWarning').classList.add('hidden');
   openModal('editModal');
 }
@@ -537,7 +558,7 @@ function openEditModal(anime) {
   document.getElementById('editModalTitle').textContent='Edit Anime';
   document.getElementById('fRussianName').value=anime.russianName||'';
   document.getElementById('fJapaneseName').value=anime.japaneseName||'';
-  document.getElementById('fStatus').value=anime.status;
+  setEditStatus(anime.status);
   document.getElementById('fYear').value=anime.year||'';
   document.getElementById('fEpisodeCount').value=anime.episodeCount||'';
   document.getElementById('fEpisodesWatched').value=anime.episodesWatched||'';
@@ -562,14 +583,10 @@ async function saveAnime() {
   // ── Duplicate check ───────────────────────────────────
   if (!S.editingId) {
     try {
-      const newStatus = document.getElementById('fStatus').value;
       const found = await api('GET', `/api/anime/search?q=${encodeURIComponent(name)}`);
-      const exact = found.filter(a => a.russianName.toLowerCase() === name.toLowerCase());
-
-      // If adding to FAVORITE: only block if it's already IN favorites (allow cross-section)
-      const relevant = newStatus === 'FAVORITE'
-        ? exact.filter(a => a.status === 'FAVORITE')
-        : exact;
+      // A favorite is a copy made by the "Add to Favorites" button, so it never counts as a duplicate here
+      const relevant = found.filter(a =>
+        a.russianName.toLowerCase() === name.toLowerCase() && a.status !== 'FAVORITE');
 
       if (relevant.length > 0) {
         const sec = STATUS_CFG[relevant[0].status]?.label || relevant[0].status;
@@ -1158,7 +1175,7 @@ async function importList(event) {
 // ─── BULK PASTE ───────────────────────────────────────────
 function openBulkModal() {
   document.getElementById('bulkText').value='';
-  document.getElementById('bulkStatus').value=S.status;
+  document.getElementById('bulkStatus').value=assignableStatus(S.status);
   openModal('bulkModal');
 }
 async function submitBulkPaste() {
@@ -1286,7 +1303,10 @@ async function populateDetail(anime) {
   
   document.getElementById('detailSynopsis').textContent=anime.description||'';
   document.getElementById('detailGenres').innerHTML=(anime.genres||[]).map(g=>`<span class="detail-genre-tag">${esc(g)}</span>`).join('');
-  document.getElementById('detailMoveSelect').value=anime.status;
+  // Favorite entries can't be moved: they are removed via the Remove Favorite button instead
+  const isFavEntry = anime.status === 'FAVORITE';
+  document.getElementById('detailMoveWrap').classList.toggle('hidden', isFavEntry);
+  if (!isFavEntry) document.getElementById('detailMoveSelect').value=anime.status;
   document.getElementById('detailEditBtn').onclick=()=>{ closeModal('detailModal'); openEditModal(anime); };
   document.getElementById('detailDeleteBtn').onclick=()=>confirmDelete(anime.id,anime.russianName,anime.status);
   

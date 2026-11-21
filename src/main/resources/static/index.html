@@ -194,7 +194,6 @@
                 <option value="WATCHING">Watching</option>
                 <option value="WILL_WATCH">Will Watch</option>
                 <option value="WATCHED">Finished</option>
-                <option value="FAVORITE">Favorite</option>
                 <option value="DROPPED">Dropped</option>
               </select>
             </div>
@@ -262,13 +261,12 @@
         <div id="detailMalScore" class="mal-score hidden">
           <span>⭐ MAL Score</span><strong id="detailMalScoreVal"></strong>
         </div>
-        <div class="detail-move">
+        <div class="detail-move" id="detailMoveWrap">
           <label>Move to section</label>
           <select id="detailMoveSelect">
             <option value="WATCHING">Watching</option>
             <option value="WILL_WATCH">Will Watch</option>
             <option value="WATCHED">Finished</option>
-            <option value="FAVORITE">Favorite</option>
             <option value="DROPPED">Dropped</option>
           </select>
           <button class="btn-accent full-width" onclick="applyMove()">↑ Move</button>
@@ -310,7 +308,6 @@
         <option value="WATCHING">Watching</option>
         <option value="WILL_WATCH">Will Watch</option>
         <option value="WATCHED">Finished</option>
-        <option value="FAVORITE">Favorite</option>
         <option value="DROPPED">Dropped</option>
       </select>
     </div>
