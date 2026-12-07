@@ -70,6 +70,7 @@
     <div class="export-wrap" id="exportWrap">
       <button class="btn-filter" id="exportBtn" onclick="toggleExportMenu()">↓ Export</button>
       <div class="export-dropdown hidden" id="exportMenu">
+        <button onclick="exportList('xlsx')">XLSX</button>
         <button onclick="exportList('csv')">CSV</button>
         <button onclick="exportList('json')">JSON</button>
         <button onclick="exportList('txt')">TXT</button>
@@ -77,7 +78,7 @@
     </div>
     <!-- Import -->
     <button class="btn-filter" onclick="document.getElementById('importFileInput').click()">↑ Import</button>
-    <input type="file" id="importFileInput" accept=".csv,.txt,.json" style="display:none" onchange="importList(event)"/>
+    <input type="file" id="importFileInput" accept=".csv,.txt,.json,.xlsx" style="display:none" onchange="importList(event)"/>
     <!-- Bulk paste -->
     <button class="btn-filter" onclick="openBulkModal()" title="Paste a plain list of titles">≡ Paste list</button>
     <button id="filterToggleBtn" class="btn-filter" onclick="toggleFilter()">

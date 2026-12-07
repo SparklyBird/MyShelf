@@ -35,8 +35,8 @@ Track what you're watching, finished, dropped, or plan to watch — with posters
 - **Auto-fill from MAL** — type a Russian title, routes through Shikimori → romaji → MyAnimeList to fetch poster, genres, synopsis, episode count and score automatically
 - **🔄 AniList fallback** — if Tenrai/MAL is unavailable, automatically retries the search via AniList GraphQL
 - **⚡ Quick auto-fill** — one-click fill per card without opening any modal
-- **Bulk import** — paste a plain text list of titles, or import an existing CSV / JSON backup
-- **Export** — save your full list as CSV, JSON, or TXT at any time
+- **Bulk import** — paste a plain text list of titles, or import an existing CSV / JSON / XLSX backup
+- **Export** — save your full list as Excel (XLSX), CSV, JSON, or TXT at any time
 - **Filters** — by genre, year range, and minimum rating
 - **Duplicate protection** — prevents adding the same anime twice (with a Favorites exception)
 - **Infinite scroll** — loads pages on demand, no pagination clicks

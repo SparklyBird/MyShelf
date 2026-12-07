@@ -78,6 +78,14 @@ public class AnimeController {
     @GetMapping("/export/{format}")
     public ResponseEntity<byte[]> export(@PathVariable String format) {
         log.info("GET /api/anime/export/{}", format);
+
+        if ("xlsx".equalsIgnoreCase(format)) {
+            return ResponseEntity.ok()
+                    .contentType(MediaType.parseMediaType(
+                            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
+                    .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"anime-tracker.xlsx\"")
+                    .body(animeService.exportXlsx());
+        }
         String body;
         try {
             body = animeService.exportAll(format);

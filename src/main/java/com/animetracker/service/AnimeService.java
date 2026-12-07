@@ -224,6 +224,18 @@ public class AnimeService {
         }
     }
 
+    /** Styled Excel workbook: column widths, colours, frozen header, filter, real numbers. */
+    @Transactional(readOnly = true)
+    public byte[] exportXlsx() {
+        List<AnimeResponse> all = new ArrayList<>();
+        for (AnimeStatus status : EXPORT_ORDER) {
+            all.addAll(animeRepository.findByStatusOrderByIdDesc(status)
+                    .stream().map(animeMapper::toResponse).collect(Collectors.toList()));
+        }
+        log.info("Exporting {} entries as xlsx", all.size());
+        return TableFormats.writeXlsx(all);
+    }
+
     @Transactional
     public Map<String, Object> importFile(MultipartFile file) throws IOException {
         String filename = file.getOriginalFilename() == null ? "" : file.getOriginalFilename().toLowerCase();
@@ -235,6 +247,7 @@ public class AnimeService {
         List<AnimeRequest> parsed;
         if (filename.endsWith(".json"))      parsed = parseJson(content);
         else if (filename.endsWith(".csv"))  parsed = parseCsv(content);
+        else if (filename.endsWith(".xlsx")) parsed = rowsToRequests(TableFormats.readXlsx(file.getBytes()));
         else                                 parsed = parseTxt(content);
 
         // status is NOT NULL on the entity, so nothing may reach the mapper without one
@@ -278,14 +291,18 @@ public class AnimeService {
               .append(csv(str(a.getYear()))).append(',')
               .append(csv(str(a.getEpisodeCount()))).append(',')
               .append(csv(str(a.getEpisodesWatched()))).append(',')
-              .append(csv(a.getDescription())).append(',')
+              .append(csv(TableFormats.flatten(a.getDescription()))).append(',')
               .append(csv(a.getImagePath())).append("\r\n");
         }
         return sb.toString();
     }
 
     private List<AnimeRequest> parseCsv(String content) {
-        List<List<String>> rows = parseCsvRows(content);
+        return rowsToRequests(parseCsvRows(content));
+    }
+
+    /** Shared by CSV and XLSX import. The first row may be a header; otherwise legacy column order. */
+    private List<AnimeRequest> rowsToRequests(List<List<String>> rows) {
         List<AnimeRequest> out = new ArrayList<>();
         if (rows.isEmpty()) return out;
 
@@ -309,7 +326,7 @@ public class AnimeService {
             r.setYear(parseInt(cell(row, header, "year")));
             r.setEpisodeCount(parseInt(cell(row, header, "episodecount")));
             r.setEpisodesWatched(parseInt(cell(row, header, "episodeswatched")));
-            r.setDescription(blankToNull(cell(row, header, "description")));
+            r.setDescription(blankToNull(TableFormats.unflatten(cell(row, header, "description"))));
             r.setImagePath(blankToNull(cell(row, header, "imagepath")));
             out.add(r);
         }
@@ -317,42 +334,15 @@ public class AnimeService {
     }
 
     private String toTxt(List<AnimeResponse> all) {
-        StringBuilder sb = new StringBuilder();
-        for (AnimeStatus status : EXPORT_ORDER) {
-            List<AnimeResponse> section = all.stream()
-                    .filter(a -> status.equals(a.getStatus())).collect(Collectors.toList());
-            if (section.isEmpty()) continue;
-            sb.append("# ").append(status.getDisplayName()).append("\r\n");
-            for (AnimeResponse a : section) {
-                sb.append(a.getRussianName() == null ? "" : a.getRussianName()).append("\r\n");
-            }
-            sb.append("\r\n");
-        }
-        return sb.toString();
+        return TxtFormat.write(all, EXPORT_ORDER, java.time.LocalDateTime.now());
     }
 
     /**
-     * One title per line. A "# Section" line switches which section the titles below it
-     * land in, which is what makes an exported .txt round-trip. A plain list with no
-     * headers is also valid and falls back to {@link #DEFAULT_IMPORT_STATUS}.
+     * Reads the readable TXT layout written by {@link TxtFormat}. Old exports (titles under
+     * "# Section" headers) and bare title lists still import: see TxtFormat for the rules.
      */
     private List<AnimeRequest> parseTxt(String content) {
-        List<AnimeRequest> out = new ArrayList<>();
-        AnimeStatus current = DEFAULT_IMPORT_STATUS;
-        for (String rawLine : content.split("\\R")) {
-            String line = rawLine.trim();
-            if (line.isEmpty()) continue;
-            if (line.startsWith("#")) {
-                AnimeStatus parsed = parseStatus(line.substring(1).trim());
-                if (parsed != null) current = parsed;
-                continue;
-            }
-            AnimeRequest r = new AnimeRequest();
-            r.setRussianName(line);
-            r.setStatus(current);
-            out.add(r);
-        }
-        return out;
+        return TxtFormat.parse(content, DEFAULT_IMPORT_STATUS, this::parseStatus);
     }
 
     /** RFC-4180 reader: handles quoted fields containing commas, quotes and newlines. */
