@@ -9,7 +9,26 @@ const STATUS_CFG = {
   WATCHED:   { label:'Finished',   color:'#4CAF50' },
   FAVORITE:  { label:'Favorite',       color:'#FFD60A' },
   DROPPED:   { label:'Dropped',       color:'#EF233C' },
+  AXED:      { label:'Axed',          color:'#94A3B8' },
 };
+
+const CATEGORY_CFG = {
+  ANIME:   { icon:'🎌', title:'Anime Tracker', noun:'anime', add:'Add Anime', watching:'Watching', will:'Will Watch',
+             unit:'ep.', total:'Episodes total', done:'Watched ep.', original:'Japanese Name',
+             name:'Russian Name', namePh:'Название на русском…', bulkPh:'Наруто\nБлич\nВан-Пис' },
+  READING: { icon:'📖', title:'Reading Tracker', noun:'titles', add:'Add Title', watching:'Reading', will:'Will Read',
+             unit:'ch.', total:'Chapters total', done:'Read ch.', original:'Original Name',
+             name:'English Name', namePh:'Title in English…', bulkPh:'Solo Leveling\nTower of God\nChainsaw Man',
+             kinds:{ MANGA:'Manga', MANHWA:'Manhwa', MANHUA:'Manhua' } },
+  SCREEN:  { icon:'🎬', title:'Movies & Series Tracker', noun:'titles', add:'Add Title', watching:'Watching', will:'Will Watch',
+             unit:'ep.', total:'Episodes total', done:'Watched ep.', original:'Original Name',
+             name:'Russian Name', namePh:'Название на русском…', bulkPh:'Начало\nИнтерстеллар\nВо все тяжкие',
+             kinds:{ MOVIE:'Movie', SERIES:'Series' } },
+};
+
+const SCREEN_GENRES = ['Боевик','Приключения','Комедия','Криминал','Драма','Семейный','Фэнтези','Исторический',
+  'Ужасы','Музыка','Мистика','Романтика','Фантастика','Триллер','Военный','Вестерн','Документальный',
+  'Мультфильм','Детектив','Спорт'];
 
 const GENRES = [
   'Боевые искусства','Вампиры','Гарем','Демоны','Детектив','Дзёсей',
@@ -73,13 +92,31 @@ const GENRE_MAP = {
   'Girls Love':'Юри','Boys Love':'Яой',Yuri:'Юри',Yaoi:'Яой',
 };
 
-const S = { status:'WATCHING', sort:'date_desc', query:'', list:[], editingId:null, detailId:null, selectedRating:0, noImageOnly:false };
+function loadPref(key) { try { return localStorage.getItem(key); } catch { return null; } }
+function savePref(key, value) { try { localStorage.setItem(key, value); } catch {} }
+const cfg = () => CATEGORY_CFG[S.category];
+const isReading = () => S.category === 'READING';
+const isScreen = () => S.category === 'SCREEN';
+const genreList = () => isScreen() ? SCREEN_GENRES : GENRES;
+const has18 = () => !isScreen();   // Movies & Series has no 18+ mark or filter
+const searchLabel = () => isScreen() ? 'Search TMDB' : isReading() ? 'Search' : 'Search MAL';
+// Reading has Axed (cancelled, no continuation) where the other fields have Favorite
+const inCategory = st => st === 'AXED' ? isReading() : st === 'FAVORITE' ? !isReading() : true;
+const assignable = () => ['WATCHING', 'WILL_WATCH', 'WATCHED', 'AXED', 'DROPPED'].filter(inCategory);
+
+// MangaDex refuses covers embedded in other sites, so they are fetched by our own server
+const coverSrc = url => (url || '').replace(/^https:\/\/(uploads\.)?mangadex\.org\/covers\//, '/api/reading/cover/');
+
+const S = { status:'WATCHING', sort:'date_desc', query:'', list:[], editingId:null, detailId:null, selectedRating:0, noImageOnly:false,
+  category: CATEGORY_CFG[loadPref('category')] ? loadPref('category') : 'ANIME',
+  hideAdult: loadPref('hideAdult') === '1', kind:'', formAdult:null };
 const F = { genres:new Set(), yearFrom:1960, yearTo:2030, minRating:0, active:false };
 
 // ─── PAGINATION STATE ──────────────────────────────────────
 let S_page = 0;
 let S_loading = false;
 let S_lastPage = false;
+let S_gen = 0;   // bumped on every reset, so late responses are dropped
 const PAGE_SIZE = 50;
 
 // ─── INIT ─────────────────────────────────────────────────
@@ -113,9 +150,105 @@ document.addEventListener('DOMContentLoaded', () => {
       applyFilters();
     })
   );
+  document.addEventListener('click', e => {
+    if (!document.getElementById('catWrap').contains(e.target)) document.getElementById('catMenu').classList.add('hidden');
+  });
+  applyCategory();
   loadCounts();
   loadSection(S.status);
 });
+
+// ─── CATEGORY / 18+ ───────────────────────────────────────
+function toggleCatMenu() { document.getElementById('catMenu').classList.toggle('hidden'); }
+
+function applyCategory() {
+  const c = cfg();
+  document.documentElement.dataset.category = S.category;
+  STATUS_CFG.WATCHING.label = c.watching;
+  STATUS_CFG.WILL_WATCH.label = c.will;
+  document.title = c.title;
+  document.getElementById('logoBtn').textContent = `${c.icon} ${c.title}`;
+  document.getElementById('addBtn').textContent = `＋ ${c.add}`;
+  document.getElementById('searchInput').placeholder = `Search ${c.noun}...`;
+  document.querySelectorAll('.tab').forEach(tab => {
+    const label = [...tab.childNodes].find(n => n.nodeType === 3 && n.textContent.trim());
+    label.textContent = ` ${STATUS_CFG[tab.dataset.status].label} `;
+  });
+  document.querySelectorAll('.tab').forEach(tab => tab.classList.toggle('hidden', !inCategory(tab.dataset.status)));
+  ['fStatus','detailMoveSelect','bulkStatus'].forEach(id => document.getElementById(id)
+    .replaceChildren(...assignable().map(st => new Option(STATUS_CFG[st].label, st))));
+  document.getElementById('tmdbCredit').classList.toggle('hidden', !isScreen());
+  document.getElementById('lblTotal').textContent = c.total;
+  document.getElementById('lblDone').textContent = c.done;
+  document.getElementById('lblOriginal').textContent = c.original;
+  document.getElementById('lblRomaji').textContent = S.category === 'ANIME' ? '(romaji)' : '';
+  document.getElementById('lblName').textContent = c.name;
+  document.getElementById('fRussianName').placeholder = c.namePh;
+  document.getElementById('fJapaneseName').placeholder = isReading() ? 'e.g. Na Honjaman Level Up' : isScreen() ? 'e.g. Breaking Bad' : 'e.g. Shingeki no Kyojin';
+  document.getElementById('bulkText').placeholder = c.bulkPh;
+  const kinds = Object.entries(c.kinds || {});
+  document.getElementById('kindSelect').classList.toggle('hidden', !kinds.length);
+  document.getElementById('kindRow').classList.toggle('hidden', !kinds.length);
+  document.getElementById('kindSelect').replaceChildren(new Option('All types', ''), ...kinds.map(([v, t]) => new Option(t, v)));
+  document.getElementById('fKind').replaceChildren(new Option('Unknown', ''), ...kinds.map(([v, t]) => new Option(t, v)));
+  document.getElementById('adultBtn').classList.toggle('hidden', !has18());
+  document.getElementById('detailAdultBtn').classList.toggle('hidden', !has18());
+  buildGenreGrid();
+  F.genres.clear();
+  buildFilterGenreList();
+  document.getElementById('genreTriggerLabel').textContent = 'Укажите жанры';
+  const what = isScreen() ? 'movie / series (RU / EN)' : isReading() ? 'manga / manhwa (EN / original)' : 'anime (RU / EN / JP)';
+  document.getElementById('tenraiInput').placeholder = `Search ${what}…`;
+  document.getElementById('tenraiBtn').textContent = searchLabel();
+  document.querySelector('.filter-section-sub').textContent = `Показывать ${S.category === 'ANIME' ? 'аниме' : 'тайтлы'} с выбранными жанрами`;
+  updateAdultToggle();
+}
+
+function switchCategory(category) {
+  document.getElementById('catMenu').classList.add('hidden');
+  S.category = category; S.kind = '';
+  document.getElementById('kindSelect').value = '';
+  savePref('category', category);
+  applyCategory();
+  loadCounts();
+  switchTab(inCategory(S.status) ? S.status : 'WATCHING');
+}
+
+function updateAdultToggle() {
+  const btn = document.getElementById('adultBtn');
+  btn.classList.toggle('active', S.hideAdult);
+  btn.textContent = S.hideAdult ? 'Show 18+' : 'Hide 18+';
+}
+
+function toggleHideAdult() {
+  S.hideAdult = !S.hideAdult;
+  savePref('hideAdult', S.hideAdult ? '1' : '0');
+  updateAdultToggle();
+  loadCounts();
+  refreshList();
+}
+
+function setKind(kind) { S.kind = kind; refreshList(); }
+
+// search results are filtered here; paged lists and counts are filtered by the server
+function visible(list) {
+  return list.filter(a => (!S.hideAdult || !has18() || !a.adult) && (!S.kind || a.kind === S.kind));
+}
+
+function updateAdultButton(anime) {
+  const btn = document.getElementById('detailAdultBtn');
+  btn.classList.toggle('on', !!anime.adult);
+  btn.title = anime.adult ? 'Marked 18+. Click to unmark' : 'Mark as 18+';
+  btn.onclick = async () => {
+    try {
+      const saved = await api('PUT', `/api/anime/${anime.id}/adult?value=${!anime.adult}`);
+      anime.adult = saved.adult;
+      updateAdultButton(anime);
+      showToast(saved.adult ? 'Marked 18+' : '18+ mark removed', 'success');
+      await Promise.all([loadCounts(), refreshList()]);
+    } catch { showError('Could not change 18+ mark'); }
+  };
+}
 
 // ─── TABS ─────────────────────────────────────────────────
 function setupTabs() {
@@ -127,16 +260,20 @@ function switchTab(status) {
   document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
   document.querySelector(`.tab[data-status="${status}"]`)?.classList.add('active');
   S.status = status; S.query = ''; S_page = 0; S_loading = false; S_lastPage = false;
-  S.list = [];
+  S.list = []; S_gen++;
   document.getElementById('searchInput').value = '';
   window.scrollTo(0, 0);
   loadSection(status);
 }
 
 async function loadCounts() {
+  const category = S.category;
   try {
     const c = await api('GET', '/api/anime/counts');
+    if (category !== S.category) return;
     Object.keys(c).forEach(status => {
+      // a section from another field stays reachable while it still holds entries
+      document.querySelector(`.tab[data-status="${status}"]`)?.classList.toggle('hidden', !inCategory(status) && !c[status]);
       const el = document.querySelector(`.tab-count[data-status="${status}"]`);
       if (el) el.textContent = c[status];
     });
@@ -146,6 +283,7 @@ async function loadCounts() {
 async function loadSection(status, append = false) {
   if (S_loading || S_lastPage) return;
   S_loading = true;
+  const gen = S_gen;
   
   // Only show full loading spinner on initial load, not during scroll
   if (!append) {
@@ -154,6 +292,7 @@ async function loadSection(status, append = false) {
   
   try {
     const data = await api('GET', `/api/anime?status=${status}&page=${S_page}&size=${PAGE_SIZE}`);
+    if (gen !== S_gen) return;
     if (append) {
       S.list = [...S.list, ...data.content];
       // Remove any existing loading spinner
@@ -179,12 +318,14 @@ async function loadSection(status, append = false) {
     S_lastPage = data.last;
     S_loading = false;
   } catch (e) {
+    if (gen !== S_gen) return;
     S_loading = false;
     showError('Issue loading anime: ' + (e.message || 'Server error'));
   }
 }
 
 async function refreshList() {
+  S_gen++;
   S.list = []; S_page = 0; S_loading = false; S_lastPage = false;
   if (S.query) {
     if (S.status !== 'FAVORITE') {
@@ -243,7 +384,19 @@ window.addEventListener('load', () => {
 });
 
 // ─── API ──────────────────────────────────────────────────
+// list, search and count requests always carry the open category
+function scoped(method, path) {
+  const [route, query] = path.split('?');
+  if (method !== 'GET' || !['/api/anime','/api/anime/search','/api/anime/counts'].includes(route)) return path;
+  const params = new URLSearchParams(query);
+  params.set('category', S.category);
+  if (route !== '/api/anime/search' && S.hideAdult && has18()) params.set('hideAdult', 'true');
+  if (route === '/api/anime' && S.kind) params.set('kind', S.kind);
+  return `${route}?${params}`;
+}
+
 async function api(method, path, body) {
+  path = scoped(method, path);
   const opts = { method, headers: { 'Content-Type': 'application/json' } };
   if (body) opts.body = JSON.stringify(body);
   const res = await fetch(path, opts);
@@ -316,7 +469,7 @@ document.addEventListener('click', e => {
 
 function buildFilterGenreList() {
   const list = document.getElementById('genreDropdownList');
-  list.innerHTML = GENRES.map(g => `
+  list.innerHTML = genreList().map(g => `
     <div class="genre-filter-item">
       <input type="checkbox" id="fg_${g.replace(/\s/g,'_')}" value="${g}" onchange="onFilterGenreChange(this)">
       <label for="fg_${g.replace(/\s/g,'_')}">${g}</label>
@@ -374,14 +527,14 @@ async function searchMode(q) {
     const results = await api('GET', `/api/anime/search?q=${encodeURIComponent(q)}&status=${S.status}`);
     S.list = results;
     const area = document.getElementById('listArea');
-    document.getElementById('resultCount').textContent = `${results.length} anime`;
+    document.getElementById('resultCount').textContent = `${visible(results).length} ${cfg().noun}`;
     area.innerHTML = '';
-    if (!results.length) {
-      area.innerHTML = '<div class="empty-state"><div class="empty-icon">🎌</div><p>No results</p></div>';
+    if (!visible(results).length) {
+      area.innerHTML = `<div class="empty-state"><div class="empty-icon">${cfg().icon}</div><p>No results</p></div>`;
       return;
     }
     const frag = document.createDocumentFragment();
-    filterList(results).forEach(a => frag.appendChild(createItem(a)));
+    filterList(visible(results)).forEach(a => frag.appendChild(createItem(a)));
     area.appendChild(frag);
   } catch (e) { 
     showError('Search issue: ' + (e.message || 'Try again')); 
@@ -397,10 +550,10 @@ async function searchModeGrouped(q) {
     
     // Group by status (excluding FAVORITE from grouping)
     const grouped = {};
-    const statuses = ['WATCHED', 'WATCHING', 'WILL_WATCH', 'DROPPED'];
+    const statuses = ['WATCHED', 'WATCHING', 'WILL_WATCH', 'AXED', 'DROPPED'];
     statuses.forEach(st => { grouped[st] = []; });
     
-    allResults.forEach(anime => {
+    visible(allResults).forEach(anime => {
       if (anime.status !== 'FAVORITE' && grouped[anime.status]) {
         grouped[anime.status].push(anime);
       }
@@ -411,10 +564,10 @@ async function searchModeGrouped(q) {
     
     const area = document.getElementById('listArea');
     const totalCount = nonEmptyGroups.reduce((sum, st) => sum + grouped[st].length, 0);
-    document.getElementById('resultCount').textContent = `${totalCount} anime`;
+    document.getElementById('resultCount').textContent = `${totalCount} ${cfg().noun}`;
     
     if (totalCount === 0) {
-      area.innerHTML = '<div class="empty-state"><div class="empty-icon">🎌</div><p>No results</p></div>';
+      area.innerHTML = `<div class="empty-state"><div class="empty-icon">${cfg().icon}</div><p>No results</p></div>`;
       return;
     }
     
@@ -451,9 +604,9 @@ function render() {
   if (S.noImageOnly) filtered = filtered.filter(a => !a.imagePath);
   const sorted = applySort(filtered);
   const area = document.getElementById('listArea');
-  document.getElementById('resultCount').textContent = `${sorted.length} anime`;
+  document.getElementById('resultCount').textContent = `${sorted.length} ${cfg().noun}`;
   if (!sorted.length) {
-    area.innerHTML = '<div class="empty-state"><div class="empty-icon">🎌</div><p>No anime here yet</p></div>';
+    area.innerHTML = `<div class="empty-state"><div class="empty-icon">${cfg().icon}</div><p>Nothing here yet</p></div>`;
     return;
   }
   area.innerHTML = '';
@@ -464,7 +617,7 @@ function render() {
 
 function updateResultCount() {
   const count = document.getElementById('listArea').querySelectorAll('.anime-item').length;
-  document.getElementById('resultCount').textContent = `${count} anime`;
+  document.getElementById('resultCount').textContent = `${count} ${cfg().noun}`;
 }
 
 function starsHtml(rating, cls) {
@@ -483,20 +636,20 @@ function createItem(anime) {
   el.className='anime-item';
 
   const poster = anime.imagePath
-    ? `<img src="${esc(anime.imagePath)}" alt="" loading="lazy" onerror="this.parentNode.innerHTML='<div class=item-poster-placeholder>🎌</div>'">`
-    : `<div class="item-poster-placeholder">🎌</div>`;
+    ? `<img src="${esc(coverSrc(anime.imagePath))}" alt="" loading="lazy" onerror="this.parentNode.innerHTML='<div class=item-poster-placeholder>${cfg().icon}</div>'">`
+    : `<div class="item-poster-placeholder">${cfg().icon}</div>`;
 
   const stars = starsHtml(anime.rating,'istar');
   const genresLine = (anime.genres||[]).map(g=>`<span>${esc(g)}</span>`).join('');
   const metaParts=[];
   if(stars) metaParts.push(`<span class="item-stars">${stars}</span>`);
   if(anime.year) metaParts.push(`<span>${anime.year}</span>`);
-  if(anime.episodeCount) metaParts.push(`<span>${anime.episodesWatched!=null?anime.episodesWatched+' / ':''}${anime.episodeCount} ep.</span>`);
+  if(anime.episodeCount) metaParts.push(`<span>${anime.episodesWatched!=null?anime.episodesWatched+' / ':''}${anime.episodeCount} ${cfg().unit}</span>`);
 
   el.innerHTML=`
     <div class="item-poster">${poster}</div>
     <div class="item-info">
-      <div class="item-title">${esc(anime.russianName)}</div>
+      <div class="item-title">${esc(anime.russianName)}${anime.adult&&has18()?'<span class="badge-adult">18+</span>':''}</div>
       ${anime.japaneseName?`<div class="item-japanese">${esc(anime.japaneseName)}</div>`:''}
       ${genresLine?`<div class="item-genres-line">${genresLine}</div>`:''}
       ${metaParts.length?`<div class="item-meta-line">${metaParts.join('')}</div>`:''}
@@ -517,16 +670,15 @@ function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
 
 // Favorites are added ONLY via the "Add to Favorites" button in the detail modal,
 // so FAVORITE is never a selectable option in the add / edit / move / paste dropdowns.
-const ASSIGNABLE_STATUSES = ['WATCHING', 'WILL_WATCH', 'WATCHED', 'DROPPED'];
 function assignableStatus(status) {
-  return ASSIGNABLE_STATUSES.includes(status) ? status : 'WATCHING';
+  return assignable().includes(status) ? status : 'WATCHING';
 }
 
 // A favorite entry keeps its status when edited: show it locked instead of selectable.
 function setEditStatus(status) {
   const sel = document.getElementById('fStatus');
   sel.querySelector('option[value="FAVORITE"]')?.remove();
-  if (status === 'FAVORITE') {
+  if (status === 'FAVORITE' && inCategory('FAVORITE')) {
     sel.add(new Option('Favorite', 'FAVORITE'));
     sel.value = 'FAVORITE';
     sel.disabled = true;
@@ -538,7 +690,8 @@ function setEditStatus(status) {
 
 function openAddModal() {
   S.editingId=null; clearForm(); clearTenrai();
-  document.getElementById('editModalTitle').textContent='Add Anime';
+  document.getElementById('editModalTitle').textContent=cfg().add;
+  S.formAdult=null; S.lastPick=null;
   setEditStatus(assignableStatus(S.status));
   document.getElementById('dupeWarning').classList.add('hidden');
   openModal('editModal');
@@ -555,7 +708,9 @@ async function openEditModalById(id) {
 
 function openEditModal(anime) {
   S.editingId=anime.id; clearTenrai();
-  document.getElementById('editModalTitle').textContent='Edit Anime';
+  document.getElementById('editModalTitle').textContent=isReading()?'Edit Title':'Edit Anime';
+  S.formAdult=null; S.lastPick=null;
+  document.getElementById('fKind').value=anime.kind||'';
   document.getElementById('fRussianName').value=anime.russianName||'';
   document.getElementById('fJapaneseName').value=anime.japaneseName||'';
   setEditStatus(anime.status);
@@ -578,7 +733,7 @@ function openEditModal(anime) {
 
 async function saveAnime() {
   const name = document.getElementById('fRussianName').value.trim();
-  if (!name) { showError('Russian name is required'); return; }
+  if (!name) { showError(`${cfg().name} is required`); return; }
 
   // ── Duplicate check ───────────────────────────────────
   if (!S.editingId) {
@@ -635,6 +790,9 @@ async function performSave() {
     episodesWatched: parseInt(document.getElementById('fEpisodesWatched').value) || null,
     description:     document.getElementById('fDescription').value.trim() || null,
     imagePath:       (imgMode === 'url' && imgUrl) ? imgUrl : null,
+    category:        S.category,
+    kind:            isReading() ? document.getElementById('fKind').value : null,
+    adult:           S.formAdult,
   };
   
   try {
@@ -706,6 +864,8 @@ function clearForm() {
   ['fRussianName','fJapaneseName','fYear','fEpisodeCount','fEpisodesWatched','fDescription']
     .forEach(id=>{ document.getElementById(id).value=''; });
   document.getElementById('fRating').value=0;
+  S.selectedRating=0; renderFormStars();
+  document.getElementById('fKind').value='';
   document.getElementById('imgUrl').value='';
   document.getElementById('imgFile').value='';
   document.querySelectorAll('.genre-cb').forEach(c=>c.checked=false);
@@ -719,7 +879,7 @@ function setImgMode(mode) {
 }
 function previewUrl(url) {
   const p=document.getElementById('imgPreview');
-  p.src=url; p.style.display='block';
+  p.src=coverSrc(url); p.style.display='block';
   document.getElementById('imgFile').value='';
 }
 function previewFile(input) {
@@ -737,7 +897,7 @@ function clearImgPreview() {
 
 function buildGenreGrid() {
   const grid=document.getElementById('genreGrid');
-  grid.innerHTML=GENRES.map(g=>{
+  grid.innerHTML=genreList().map(g=>{
     const tip=GENRE_TIPS[g]||'';
     return `<div class="genre-item" title="${esc(tip)}">
       <input type="checkbox" id="g_${g.replace(/\s/g,'_')}" class="genre-cb" value="${g}">
@@ -852,6 +1012,8 @@ async function translateRuToEn(text) {
 }
 
 async function doTenraiSearch() {
+  if (isReading()) return doReadingSearch();
+  if (isScreen()) return doScreenSearch();
   const rawQ = document.getElementById('tenraiInput').value.trim();
   if (!rawQ) return;
   const btn = document.getElementById('tenraiBtn');
@@ -999,10 +1161,10 @@ async function translateEnToRu(text) {
   } catch { return null; }
 }
 
-function showTenraiResults(items) {
+function showTenraiResults(items, onPick = fillFromTenrai) {
   const box = document.getElementById('tenraiResults');
   if (!items.length) {
-    box.innerHTML = '<span style="color:var(--muted);font-size:.8rem">No results — try the Japanese/English title</span>';
+    box.innerHTML = `<span style="color:var(--muted);font-size:.8rem">No results — try the ${isReading() ? 'English or original' : 'Japanese/English'} title</span>`;
     box.classList.remove('hidden'); return;
   }
   box.classList.remove('hidden');
@@ -1014,7 +1176,7 @@ function showTenraiResults(items) {
     const score = item.score ? '★' + item.score : '';
     const meta  = [year, eps, score].filter(Boolean).join(' · ');
     return `<div class="tenrai-card" data-i="${i}">
-      ${img ? `<img src="${esc(img)}" alt="">` : '<div style="width:32px;flex-shrink:0"></div>'}
+      ${img ? `<img src="${esc(coverSrc(img))}" alt="">` : '<div style="width:32px;flex-shrink:0"></div>'}
       <div class="tenrai-card-info">
         <div class="tenrai-title">${esc(title)}</div>
         ${meta ? `<div class="tenrai-sub">${esc(meta)}</div>` : ''}
@@ -1022,7 +1184,43 @@ function showTenraiResults(items) {
     </div>`;
   }).join('');
   box.querySelectorAll('.tenrai-card').forEach((card,i) =>
-    card.addEventListener('click', () => fillFromTenrai(items[i])));
+    card.addEventListener('click', () => pickResult(items[i], onPick)));
+}
+
+// ─── PICKING A RESULT ─────────────────────────────────────
+const AUTOFILLED = ['fRussianName','fJapaneseName','fYear','fEpisodeCount','fDescription','fKind','imgUrl'];
+
+function formSnapshot() {
+  return {
+    fields: Object.fromEntries(AUTOFILLED.map(id => [id, document.getElementById(id).value])),
+    genres: new Set([...document.querySelectorAll('.genre-cb:checked')].map(c => c.value)),
+    adult: S.formAdult,
+  };
+}
+
+// Takes back what the previous pick filled in; anything edited by hand since then stays
+function undoLastPick() {
+  const last = S.lastPick;
+  S.lastPick = null;
+  if (!last) return;
+  const { before, after } = last;
+  AUTOFILLED.forEach(id => {
+    const el = document.getElementById(id);
+    if (el.value === after.fields[id]) el.value = before.fields[id];
+  });
+  document.querySelectorAll('.genre-cb').forEach(c => {
+    if (c.checked === after.genres.has(c.value)) c.checked = before.genres.has(c.value);
+  });
+  if (S.formAdult === after.adult) S.formAdult = before.adult;
+  const img = document.getElementById('imgUrl').value;
+  if (img) previewUrl(img); else clearImgPreview();
+}
+
+async function pickResult(item, fill) {
+  undoLastPick();
+  const before = formSnapshot();
+  await fill(item);
+  S.lastPick = { before, after: formSnapshot() };
 }
 
 async function fillFromTenrai(item) {
@@ -1115,6 +1313,224 @@ async function fillFromTenrai(item) {
   showToast('Auto-filled from MAL!', 'success');
 }
 
+// ─── READING SEARCH (AniList, MangaDex as backup) ─────────
+const KIND_BY_ORIGIN = { JP:'MANGA', ja:'MANGA', KR:'MANHWA', ko:'MANHWA', CN:'MANHUA', TW:'MANHUA', zh:'MANHUA', 'zh-hk':'MANHUA' };
+
+function plainText(html) {
+  return (html || '').replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, '').replace(/\n{3,}/g, '\n\n').trim().substring(0, 1500);
+}
+
+// MangaDex descriptions are markdown, usually with a list of links after a "---" line
+function mangaDexText(text) {
+  return plainText((text || '').replace(/\r/g, '')
+    .replace(/\n\s*-{3,}\s*\n[\s\S]*$/, rest => rest.includes('](') ? '' : rest)
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/\*\*|__/g, ''));
+}
+
+const titleKey = t => (t || '').toLowerCase().replace(/['’‘`]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+
+function fromAniList(m) {
+  const english = m.title?.english || '', roman = m.title?.romaji || '', native = m.title?.native || '';
+  return {
+    ...bookTitles(english, roman, native), key: (roman || native).toLowerCase(), english,
+    images: { jpg: { image_url: m.coverImage?.large || '' } },
+    synopsis: plainText(m.description), episodes: m.chapters, year: m.startDate?.year,
+    genres: m.genres || [], kind: KIND_BY_ORIGIN[m.countryOfOrigin] || '', adult: !!m.isAdult,
+  };
+}
+
+// English name is the title; original name (romanized) goes underneath
+function bookTitles(english, roman, native) {
+  const title = english || roman || native;
+  const original = [roman, native].find(t => t && t.toLowerCase() !== title.toLowerCase()) || '';
+  return { title_english: title, original };
+}
+
+function fromMangaDex(m) {
+  const a = m.attributes || {};
+  const titles = [a.title, ...(a.altTitles || [])].filter(Boolean);
+  const pick = lang => titles.find(t => t[lang])?.[lang];
+  const main = Object.values(a.title || {})[0] || '';
+  const file = (m.relationships || []).find(r => r.type === 'cover_art')?.attributes?.fileName;
+  const lang = a.originalLanguage || '';
+  const roman = pick(`${lang.slice(0, 2)}-ro`) || '';
+  // MangaDex often files the romanized name under "en", so skip that one
+  const names = titles.map(t => t.en).filter(t => t && t.toLowerCase() !== roman.toLowerCase());
+  const english = names[0] || '';
+  return {
+    ...bookTitles(english, roman || (english ? '' : main), pick(lang) || ''), key: (roman || main).toLowerCase(), english, names,
+    images: { jpg: { image_url: file ? `https://uploads.mangadex.org/covers/${m.id}/${file}.512.jpg` : '' } },
+    synopsis: mangaDexText(a.description?.en), episodes: parseInt(a.lastChapter) || null, year: a.year,
+    genres: (a.tags || []).filter(t => t.attributes?.group === 'genre').map(t => t.attributes.name?.en),
+    kind: KIND_BY_ORIGIN[lang] || '',
+    adult: ['erotica','pornographic'].includes(a.contentRating),
+  };
+}
+
+async function getJson(url) {
+  try { const res = await fetch(url); return res.ok ? await res.json() : null; }
+  catch { return null; }
+}
+
+async function searchReading(query) {
+  const q = encodeURIComponent(query);
+  const [ani, dex] = await Promise.all([getJson(`/api/reading/anilist?q=${q}`), getJson(`/api/reading/mangadex?q=${q}`)]);
+  if (!ani && !dex) throw new Error('Search sources are unavailable');
+  const first = (ani?.data?.Page?.media || []).map(fromAniList);
+  const second = (dex?.data || []).map(fromMangaDex);
+  // AniList sometimes has no English name where MangaDex does
+  first.filter(i => !i.english).forEach(i => {
+    const match = second.find(d => d.english && d.key === i.key);
+    if (match) Object.assign(i, bookTitles(match.english, i.title_english, i.original));
+  });
+  const seen = new Set(first.flatMap(i => [i.key, i.title_english.toLowerCase()]));
+  const extra = second.filter(i => !seen.has(i.key) && !seen.has(i.title_english.toLowerCase()));
+  // keep room for MangaDex hits: it lists many adult manhwa that AniList lacks
+  const items = [...first.slice(0, Math.max(4, 8 - extra.length)), ...extra].slice(0, 8);
+  // one manhwa often has several English names: use the one that was searched for
+  const wanted = titleKey(query);
+  if (wanted.includes(' ')) items.forEach(i => {
+    const name = i.names?.find(n => titleKey(n) === wanted);
+    if (name) i.title_english = name;
+  });
+  return items;
+}
+
+async function doReadingSearch() {
+  const query = document.getElementById('tenraiInput').value.trim();
+  if (!query) return;
+  const btn = document.getElementById('tenraiBtn');
+  btn.disabled = true; btn.textContent = '…';
+  try { showTenraiResults(await searchReading(query), fillFromReading); }
+  catch (e) { showError(e.message); }
+  finally { btn.disabled = false; btn.textContent = 'Search'; }
+}
+
+function mapGenres(names) {
+  return names.map(n => GENRE_MAP[n] || n).filter(g => genreList().includes(g));
+}
+
+async function fillFromReading(item) {
+  const name = document.getElementById('fRussianName');
+  if (!name.value.trim()) name.value = item.title_english;
+  document.getElementById('fJapaneseName').value = item.original;
+  if (item.year) document.getElementById('fYear').value = item.year;
+  if (item.episodes) document.getElementById('fEpisodeCount').value = item.episodes;
+  if (item.synopsis) document.getElementById('fDescription').value = item.synopsis;
+  const img = item.images.jpg.image_url;
+  if (img) { setImgMode('url'); document.getElementById('imgUrl').value = img; previewUrl(img); }
+  mapGenres(item.genres).forEach(g => { const cb = document.querySelector(`.genre-cb[value="${g}"]`); if (cb) cb.checked = true; });
+  document.getElementById('fKind').value = item.kind;
+  if (item.adult) S.formAdult = true;
+  clearTenrai();
+  showToast('Auto-filled!', 'success');
+}
+
+// ⚡ button: fills only the empty fields
+async function quickReadingFill(id, btnEl) {
+  const origText = btnEl.textContent;
+  btnEl.textContent = '↻'; btnEl.disabled = true;
+  try {
+    const entry = await api('GET', `/api/anime/${id}`);
+    const item = (await searchReading(entry.japaneseName || entry.russianName))[0];
+    if (!item) { showToast('No result found', 'error'); return; }
+    const body = buildBody(entry);
+    body.japaneseName ||= item.original || null;
+    body.imagePath ||= item.images.jpg.image_url || null;
+    body.description ||= item.synopsis || null;
+    body.year ||= item.year || null;
+    body.episodeCount ||= item.episodes || null;
+    body.kind ||= item.kind || null;
+    if (!body.genres?.length) body.genres = mapGenres(item.genres);
+    if (item.adult) body.adult = true;
+    const updated = await api('PUT', `/api/anime/${id}`, body);
+    btnEl.closest('.anime-item')?.replaceWith(createItem(updated));
+    const i = S.list.findIndex(a => a.id === id);
+    if (i !== -1) S.list[i] = updated;
+    showToast('Auto-filled!', 'success');
+  } catch { showToast('Auto-fill failed', 'error'); }
+  finally { btnEl.textContent = origText; btnEl.disabled = false; }
+}
+
+// ─── MOVIES & SERIES SEARCH (TMDB) ────────────────────────
+const TMDB_GENRES = { 28:['Боевик'], 12:['Приключения'], 16:['Мультфильм'], 35:['Комедия'], 80:['Криминал'],
+  99:['Документальный'], 18:['Драма'], 10751:['Семейный'], 14:['Фэнтези'], 36:['Исторический'], 27:['Ужасы'],
+  10402:['Музыка'], 9648:['Мистика'], 10749:['Романтика'], 878:['Фантастика'], 53:['Триллер'], 10752:['Военный'],
+  37:['Вестерн'], 10759:['Боевик','Приключения'], 10765:['Фантастика','Фэнтези'], 10768:['Военный'] };
+
+async function screenApi(path) {
+  const res = await fetch(`/api/screen/${path}`);
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'TMDB search failed');
+  return data;
+}
+
+function fromTmdb(m) {
+  const title = m.title || m.name || '';
+  const year = parseInt((m.release_date || m.first_air_date || '').slice(0, 4)) || null;
+  return {
+    id: m.id, type: m.media_type, title_english: title,
+    original: m.original_title || m.original_name || title, year,
+    images: { jpg: { image_url: m.poster_path ? `https://image.tmdb.org/t/p/w500${m.poster_path}` : '' } },
+    synopsis: m.overview || '', episodes: null,
+    genres: [...new Set((m.genre_ids || []).flatMap(id => TMDB_GENRES[id] || []))],
+    kind: m.media_type === 'tv' ? 'SERIES' : 'MOVIE',
+  };
+}
+
+async function searchScreen(query) {
+  const data = await screenApi(`search?q=${encodeURIComponent(query)}`);
+  return (data.results || []).filter(m => m.media_type === 'movie' || m.media_type === 'tv').slice(0, 8).map(fromTmdb);
+}
+
+// only the details call knows how many episodes a series has
+async function addEpisodes(item) {
+  if (item.kind !== 'SERIES') return item;
+  try { item.episodes = (await screenApi(`details/tv/${item.id}`)).number_of_episodes || null; } catch {}
+  return item;
+}
+
+async function doScreenSearch() {
+  const query = document.getElementById('tenraiInput').value.trim();
+  if (!query) return;
+  const btn = document.getElementById('tenraiBtn');
+  btn.disabled = true; btn.textContent = '…';
+  try { showTenraiResults(await searchScreen(query), fillFromScreen); }
+  catch (e) { showError(e.message); }
+  finally { btn.disabled = false; btn.textContent = searchLabel(); }
+}
+
+async function fillFromScreen(item) {
+  await addEpisodes(item);
+  await fillFromReading(item);   // same form fields
+}
+
+async function quickScreenFill(id, btnEl) {
+  const origText = btnEl.textContent;
+  btnEl.textContent = '↻'; btnEl.disabled = true;
+  try {
+    const entry = await api('GET', `/api/anime/${id}`);
+    const found = await searchScreen(entry.japaneseName || entry.russianName);
+    const item = found.find(i => !entry.kind || i.kind === entry.kind);
+    if (!item) { showToast('No result found', 'error'); return; }
+    await addEpisodes(item);
+    const body = buildBody(entry);
+    body.japaneseName ||= item.original;
+    body.imagePath ||= item.images.jpg.image_url || null;
+    body.description ||= item.synopsis || null;
+    body.year ||= item.year;
+    body.episodeCount ||= item.episodes;
+    body.kind ||= item.kind;
+    if (!body.genres?.length) body.genres = mapGenres(item.genres);
+    const updated = await api('PUT', `/api/anime/${id}`, body);
+    btnEl.closest('.anime-item')?.replaceWith(createItem(updated));
+    const i = S.list.findIndex(a => a.id === id);
+    if (i !== -1) S.list[i] = updated;
+    showToast('Auto-filled!', 'success');
+  } catch (e) { showToast(e.message || 'Auto-fill failed', 'error'); }
+  finally { btnEl.textContent = origText; btnEl.disabled = false; }
+}
+
 // ─── EXPORT / IMPORT ──────────────────────────────────────
 async function toggleNoImageFilter() {
   S.noImageOnly = !S.noImageOnly;
@@ -1145,12 +1561,12 @@ function closeExportMenu() {
 async function exportList(format) {
   closeExportMenu();
   try {
-    const res=await fetch(`/api/anime/export/${format}`);
+    const res=await fetch(`/api/anime/export/${format}?category=${S.category}`);
     if(!res.ok) throw new Error(`HTTP ${res.status}`);   // fetch does not throw on 4xx/5xx
     const blob=await res.blob();
     const url=URL.createObjectURL(blob);
     const a=document.createElement('a');
-    a.href=url; a.download=`anime-tracker.${format}`; a.click();
+    a.href=url; a.download=`${isScreen() ? 'movies-series' : S.category.toLowerCase()}-tracker.${format}`; a.click();
     URL.revokeObjectURL(url);
     showToast('Exported!','success');
   } catch { showError('Export failed'); }
@@ -1160,7 +1576,7 @@ async function importList(event) {
   if(!file) return;
   const fd=new FormData(); fd.append('file',file);
   try {
-    const res=await fetch('/api/anime/import',{method:'POST',body:fd});
+    const res=await fetch(`/api/anime/import?category=${S.category}`,{method:'POST',body:fd});
     if(!res.ok) throw new Error(`HTTP ${res.status}`);
     const r=await res.json();
     event.target.value='';
@@ -1184,7 +1600,7 @@ async function submitBulkPaste() {
     .split(/\r?\n/).map(t=>t.trim()).filter(Boolean);
   if(!titles.length){ showError('Nothing to add'); return; }
   try {
-    const created=await api('POST','/api/anime/bulk',titles.map(t=>({russianName:t,status})));
+    const created=await api('POST','/api/anime/bulk',titles.map(t=>({russianName:t,status,category:S.category})));
     const skipped=titles.length-created.length;
     closeModal('bulkModal');
     showToast(`Added ${created.length}${skipped ? `, skipped ${skipped} duplicate${skipped===1?'':'s'}` : ''}`,'success');
@@ -1211,14 +1627,14 @@ async function populateDetail(anime) {
   document.getElementById('detailRussian').textContent =anime.russianName||'';
   document.getElementById('detailJapanese').textContent=anime.japaneseName||'';
   const img=document.getElementById('detailImg');
-  if(anime.imagePath){ img.src=anime.imagePath; img.style.display=''; } else { img.src=''; img.style.display='none'; }
+  if(anime.imagePath){ img.src=coverSrc(anime.imagePath); img.style.display=''; } else { img.src=''; img.style.display='none'; }
   const badge=document.getElementById('detailStatusBadge');
   badge.textContent=STATUS_CFG[anime.status]?.label||anime.status;
   badge.className=`status-badge badge-${anime.status}`;
   const yr=document.getElementById('detailYear');
   yr.textContent=anime.year?String(anime.year):''; yr.style.display=anime.year?'':'none';
   const ep=document.getElementById('detailEpisodes');
-  if(anime.episodeCount){ ep.textContent=anime.episodesWatched!=null?`${anime.episodesWatched} / ${anime.episodeCount} ep.`:`${anime.episodeCount} ep.`; ep.style.display=''; }
+  if(anime.episodeCount){ ep.textContent=anime.episodesWatched!=null?`${anime.episodesWatched} / ${anime.episodeCount} ${cfg().unit}`:`${anime.episodeCount} ${cfg().unit}`; ep.style.display=''; }
   else ep.style.display='none';
   
   // Interactive stars in detail modal
@@ -1304,13 +1720,14 @@ async function populateDetail(anime) {
   document.getElementById('detailSynopsis').textContent=anime.description||'';
   document.getElementById('detailGenres').innerHTML=(anime.genres||[]).map(g=>`<span class="detail-genre-tag">${esc(g)}</span>`).join('');
   // Favorite entries can't be moved: they are removed via the Remove Favorite button instead
-  const isFavEntry = anime.status === 'FAVORITE';
+  const isFavEntry = anime.status === 'FAVORITE' && inCategory('FAVORITE');
   document.getElementById('detailMoveWrap').classList.toggle('hidden', isFavEntry);
-  if (!isFavEntry) document.getElementById('detailMoveSelect').value=anime.status;
+  if (!isFavEntry) document.getElementById('detailMoveSelect').value=assignableStatus(anime.status);
   document.getElementById('detailEditBtn').onclick=()=>{ closeModal('detailModal'); openEditModal(anime); };
   document.getElementById('detailDeleteBtn').onclick=()=>confirmDelete(anime.id,anime.russianName,anime.status);
   
   // ═══ FAVORITE TOGGLE BUTTON ═══
+  updateAdultButton(anime);
   await updateFavoriteButton(anime);
 }
 
@@ -1344,6 +1761,7 @@ async function updateAnimeRating(id, rating) {
 async function updateFavoriteButton(anime) {
   const favBtn = document.getElementById('detailFavoriteBtn');
   if (!favBtn) return;
+  favBtn.classList.toggle('hidden', isReading());   // Reading has no Favorite section
   
   // Check if a favorite entry exists for this anime (by name, different ID)
   try {
@@ -1362,6 +1780,8 @@ async function updateFavoriteButton(anime) {
       favBtn.className = 'btn-accent';
       favBtn.onclick = () => addToFavorites(anime);
     }
+    // an older Reading favorite can still be removed
+    favBtn.classList.toggle('hidden', isReading() && !favoriteEntry);
   } catch (e) {
     console.error('Failed to check favorite status:', e);
   }
@@ -1400,7 +1820,7 @@ async function removeFavorite(anime, favoriteId) {
       </div>
       <div style="color:var(--muted);font-size:0.85rem;line-height:1.5;max-width:320px;margin:0 auto;">
         This will only remove it from Favorites.<br>
-        The anime will still exist in ${STATUS_CFG[anime.status].label}.
+        It will still exist in ${STATUS_CFG[anime.status].label}.
       </div>
     </div>
   `;
@@ -1448,7 +1868,8 @@ async function applyMove() {
 function buildBody(a) {
   return { russianName:a.russianName, japaneseName:a.japaneseName, status:a.status,
     rating:a.rating, genres:a.genres, description:a.description, year:a.year,
-    episodeCount:a.episodeCount, episodesWatched:a.episodesWatched, imagePath:a.imagePath };
+    episodeCount:a.episodeCount, episodesWatched:a.episodesWatched, imagePath:a.imagePath,
+    category:a.category, adult:a.adult, kind:a.kind };
 }
 
 // ─── FETCH FROM MAL ───────────────────────────────────────
@@ -1661,6 +2082,8 @@ async function applyMALUpdate(idx, cardEl) {
 }
 
 async function quickAutoFill(id, btnEl) {
+  if (isReading()) return quickReadingFill(id, btnEl);
+  if (isScreen()) return quickScreenFill(id, btnEl);
   const origText = btnEl.textContent;
   btnEl.textContent = '↻';
   btnEl.disabled = true;

@@ -12,6 +12,9 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.ColumnDefault;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
@@ -36,7 +39,8 @@ public class Anime {
     private String japaneseName;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
+    @JdbcTypeCode(SqlTypes.VARCHAR)
+    @Column(nullable = false, length = 20)
     private AnimeStatus status;
 
     private Double rating;
@@ -54,6 +58,23 @@ public class Anime {
     private Integer year;
     private Integer episodeCount;
     private Integer episodesWatched;
+
+    // Existing rows get the default when ddl-auto=update adds these columns.
+    // VARCHAR (not a native enum) so that new categories never need a schema change.
+    @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.VARCHAR)
+    @Column(nullable = false, length = 16)
+    @ColumnDefault("'ANIME'")
+    @Builder.Default
+    private Category category = Category.ANIME;
+
+    @Column(nullable = false)
+    @ColumnDefault("false")
+    private boolean adult;
+
+    /** Reading only: MANGA, MANHWA or MANHUA. */
+    @Column(length = 16)
+    private String kind;
 
     @CreationTimestamp
     private LocalDateTime createdAt;

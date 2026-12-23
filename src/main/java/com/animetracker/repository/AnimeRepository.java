@@ -2,6 +2,7 @@ package com.animetracker.repository;
 
 import com.animetracker.model.Anime;
 import com.animetracker.model.AnimeStatus;
+import com.animetracker.model.Category;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -15,24 +16,30 @@ import java.util.List;
 public interface AnimeRepository extends JpaRepository<Anime, Long> {
 
     // Full list (used for export, dedup, bulk)
-    List<Anime> findByStatusOrderByIdDesc(AnimeStatus status);
+    List<Anime> findByCategoryAndStatusOrderByIdDesc(Category category, AnimeStatus status);
 
     // Paginated (used for display)
-    Page<Anime> findByStatusOrderByIdDesc(AnimeStatus status, Pageable pageable);
+    @Query("SELECT a FROM Anime a WHERE a.category = :category AND a.status = :status " +
+           "AND (:hideAdult = false OR a.adult = false) " +
+           "AND (:kind IS NULL OR a.kind = :kind) ORDER BY a.id DESC")
+    Page<Anime> findPage(@Param("category") Category category, @Param("status") AnimeStatus status,
+                         @Param("hideAdult") boolean hideAdult, @Param("kind") String kind, Pageable pageable);
 
-    boolean existsByRussianNameIgnoreCase(String russianName);
+    boolean existsByCategoryAndRussianNameIgnoreCase(Category category, String russianName);
 
-    boolean existsByRussianNameIgnoreCaseAndStatus(String russianName, AnimeStatus status);
+    boolean existsByCategoryAndRussianNameIgnoreCaseAndStatus(Category category, String russianName, AnimeStatus status);
 
-    @Query("SELECT a FROM Anime a WHERE LOWER(a.russianName) LIKE LOWER(CONCAT('%', :query, '%')) " +
-           "OR LOWER(a.japaneseName) LIKE LOWER(CONCAT('%', :query, '%'))")
-    List<Anime> searchByName(@Param("query") String query);
+    // Every section's copy of one title (main entry plus Favorites)
+    List<Anime> findByCategoryAndRussianNameIgnoreCase(Category category, String russianName);
 
-    @Query("SELECT a FROM Anime a WHERE " +
+    @Query("SELECT a FROM Anime a WHERE a.category = :category AND " +
            "(:status IS NULL OR a.status = :status) AND " +
            "(LOWER(a.russianName) LIKE LOWER(CONCAT('%', :query, '%')) " +
            "OR LOWER(a.japaneseName) LIKE LOWER(CONCAT('%', :query, '%')))")
-    List<Anime> searchByNameAndStatus(@Param("query") String query, @Param("status") AnimeStatus status);
+    List<Anime> search(@Param("category") Category category, @Param("query") String query,
+                       @Param("status") AnimeStatus status);
 
-    long countByStatus(AnimeStatus status);
+    long countByCategoryAndStatus(Category category, AnimeStatus status);
+
+    long countByCategoryAndStatusAndAdultFalse(Category category, AnimeStatus status);
 }

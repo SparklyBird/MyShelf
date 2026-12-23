@@ -2,6 +2,7 @@ package com.animetracker.controller;
 
 import com.animetracker.dto.AnimeResponse;
 import com.animetracker.model.AnimeStatus;
+import com.animetracker.model.Category;
 import com.animetracker.service.AnimeService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
@@ -52,7 +53,7 @@ class AnimeControllerTest {
         paged.put("last", true);
 
         // 0 and 50 are the controller's declared defaults
-        when(animeService.getByStatusPaged(AnimeStatus.WATCHING, 0, 50)).thenReturn(paged);
+        when(animeService.getByStatusPaged(Category.ANIME, AnimeStatus.WATCHING, false, null, 0, 50)).thenReturn(paged);
 
         mockMvc.perform(get("/api/anime").param("status", "WATCHING"))
                 .andExpect(status().isOk())
@@ -74,7 +75,7 @@ class AnimeControllerTest {
 
     @Test
     void getCounts_returns200() throws Exception {
-        when(animeService.getCounts()).thenReturn(java.util.Map.of("WATCHING", 5L));
+        when(animeService.getCounts(Category.ANIME, false)).thenReturn(java.util.Map.of("WATCHING", 5L));
         mockMvc.perform(get("/api/anime/counts"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.WATCHING").value(5));
@@ -82,7 +83,7 @@ class AnimeControllerTest {
 
     @Test
     void exportCsv_sendsAttachmentWithBom() throws Exception {
-        when(animeService.exportAll("csv")).thenReturn("russianName\r\n\"Тест\"\r\n");
+        when(animeService.exportAll("csv", Category.ANIME)).thenReturn("russianName\r\n\"Тест\"\r\n");
 
         MvcResult result = mockMvc.perform(get("/api/anime/export/csv"))
                 .andExpect(status().isOk())
@@ -97,7 +98,7 @@ class AnimeControllerTest {
 
     @Test
     void exportJson_sendsAttachmentWithoutBom() throws Exception {
-        when(animeService.exportAll("json")).thenReturn("[]");
+        when(animeService.exportAll("json", Category.ANIME)).thenReturn("[]");
 
         MvcResult result = mockMvc.perform(get("/api/anime/export/json"))
                 .andExpect(status().isOk())
@@ -110,7 +111,7 @@ class AnimeControllerTest {
 
     @Test
     void exportUnknownFormat_returns400() throws Exception {
-        when(animeService.exportAll("xml"))
+        when(animeService.exportAll("xml", Category.ANIME))
                 .thenThrow(new IllegalArgumentException("Unsupported export format: xml"));
 
         mockMvc.perform(get("/api/anime/export/xml"))
@@ -126,7 +127,7 @@ class AnimeControllerTest {
         counts.put("parsed", 2);
         counts.put("imported", 1);
         counts.put("skipped", 1);
-        when(animeService.importFile(any())).thenReturn(counts);
+        when(animeService.importFile(any(), any())).thenReturn(counts);
 
         mockMvc.perform(multipart("/api/anime/import").file(file))
                 .andExpect(status().isOk())

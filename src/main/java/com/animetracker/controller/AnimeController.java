@@ -3,6 +3,7 @@ package com.animetracker.controller;
 import com.animetracker.dto.AnimeRequest;
 import com.animetracker.dto.AnimeResponse;
 import com.animetracker.model.AnimeStatus;
+import com.animetracker.model.Category;
 import com.animetracker.service.AnimeService;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
@@ -38,24 +39,30 @@ public class AnimeController {
     @GetMapping
     public ResponseEntity<Map<String, Object>> getByStatus(
             @RequestParam AnimeStatus status,
+            @RequestParam(defaultValue = "ANIME") Category category,
+            @RequestParam(defaultValue = "false") boolean hideAdult,
+            @RequestParam(required = false) String kind,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "50") int size) {
         log.info("GET /api/anime?status={}&page={}&size={}", status, page, size);
-        var result = animeService.getByStatusPaged(status, page, size);
+        var result = animeService.getByStatusPaged(category, status, hideAdult, kind, page, size);
         return ResponseEntity.ok(result);
     }
 
     @GetMapping("/search")
     public ResponseEntity<List<AnimeResponse>> search(
             @RequestParam String q,
-            @RequestParam(required = false) AnimeStatus status) {
+            @RequestParam(required = false) AnimeStatus status,
+            @RequestParam(defaultValue = "ANIME") Category category) {
         log.info("GET /api/anime/search q={} status={}", q, status);
-        return ResponseEntity.ok(animeService.searchAnime(q, status));
+        return ResponseEntity.ok(animeService.searchAnime(category, q, status));
     }
 
     @GetMapping("/counts")
-    public ResponseEntity<Map<String, Long>> getCounts() {
-        return ResponseEntity.ok(animeService.getCounts());
+    public ResponseEntity<Map<String, Long>> getCounts(
+            @RequestParam(defaultValue = "ANIME") Category category,
+            @RequestParam(defaultValue = "false") boolean hideAdult) {
+        return ResponseEntity.ok(animeService.getCounts(category, hideAdult));
     }
 
     @GetMapping("/{id}")
@@ -76,19 +83,21 @@ public class AnimeController {
     }
 
     @GetMapping("/export/{format}")
-    public ResponseEntity<byte[]> export(@PathVariable String format) {
+    public ResponseEntity<byte[]> export(@PathVariable String format,
+            @RequestParam(defaultValue = "ANIME") Category category) {
+        String base = (category == Category.SCREEN ? "movies-series" : category.name().toLowerCase()) + "-tracker.";
         log.info("GET /api/anime/export/{}", format);
 
         if ("xlsx".equalsIgnoreCase(format)) {
             return ResponseEntity.ok()
                     .contentType(MediaType.parseMediaType(
                             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
-                    .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"anime-tracker.xlsx\"")
-                    .body(animeService.exportXlsx());
+                    .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + base + "xlsx\"")
+                    .body(animeService.exportXlsx(category));
         }
         String body;
         try {
-            body = animeService.exportAll(format);
+            body = animeService.exportAll(format, category);
         } catch (IllegalArgumentException e) {
             log.warn("Rejected export request: {}", e.getMessage());
             return ResponseEntity.badRequest().build();
@@ -108,18 +117,19 @@ public class AnimeController {
         return ResponseEntity.ok()
                 .contentType(contentType)
                 .header(HttpHeaders.CONTENT_DISPOSITION,
-                        "attachment; filename=\"anime-tracker." + lower + "\"")
+                        "attachment; filename=\"" + base + lower + "\"")
                 .body(body.getBytes(StandardCharsets.UTF_8));
     }
 
     @PostMapping("/import")
-    public ResponseEntity<Map<String, Object>> importFile(@RequestParam("file") MultipartFile file)
+    public ResponseEntity<Map<String, Object>> importFile(@RequestParam("file") MultipartFile file,
+            @RequestParam(defaultValue = "ANIME") Category category)
             throws IOException {
         log.info("POST /api/anime/import - {} ({} bytes)", file.getOriginalFilename(), file.getSize());
         if (file.isEmpty()) {
             return ResponseEntity.badRequest().build();
         }
-        return ResponseEntity.ok(animeService.importFile(file));
+        return ResponseEntity.ok(animeService.importFile(file, category));
     }
 
     @DeleteMapping("/dedupe")
@@ -134,6 +144,12 @@ public class AnimeController {
     public ResponseEntity<AnimeResponse> update(@PathVariable Long id, @RequestBody AnimeRequest animeRequest) {
         log.info("PUT /api/anime/{}", id);
         return ResponseEntity.ok(animeService.update(id, animeRequest));
+    }
+
+    @PutMapping("/{id}/adult")
+    public ResponseEntity<AnimeResponse> setAdult(@PathVariable Long id, @RequestParam boolean value) {
+        log.info("PUT /api/anime/{}/adult value={}", id, value);
+        return ResponseEntity.ok(animeService.setAdult(id, value));
     }
 
     @DeleteMapping("/{id}")

@@ -61,16 +61,16 @@ final class TableFormats {
 
     private static final String[] HEADERS = {
             "Title", "Japanese title", "Status", "Rating", "Year",
-            "Watched", "Episodes", "Genres", "Image", "Description"};
-    private static final int[] WIDTHS = {44, 36, 14, 8, 8, 9, 9, 32, 30, 80};
+            "Watched", "Episodes", "Genres", "Image", "Description", "Category", "Type", "18+"};
+    private static final int[] WIDTHS = {44, 36, 14, 8, 8, 9, 9, 32, 30, 80, 12, 10, 6};
 
     /** Canonical column names understood by the CSV row mapper in AnimeService. */
     private static final String[] CANONICAL = {
             "russianName", "japaneseName", "status", "rating", "year",
-            "episodesWatched", "episodeCount", "genres", "imagePath", "description"};
+            "episodesWatched", "episodeCount", "genres", "imagePath", "description", "category", "kind", "adult"};
 
     // cellXfs indexes in STYLES
-    private static final int S_DEFAULT = 0, S_HEADER = 1, S_CENTER = 2, S_RATING = 3, S_STATUS_BASE = 4, S_TEXT = S_STATUS_BASE + 5;
+    private static final int S_DEFAULT = 0, S_HEADER = 1, S_CENTER = 2, S_RATING = 3, S_STATUS_BASE = 4, S_TEXT = S_STATUS_BASE + 6;
 
     private static final String XML_DECL = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n";
     private static final String NS_MAIN = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
@@ -102,8 +102,8 @@ final class TableFormats {
             + "<Relationship Id=\"rId2\" Type=\"" + NS_REL + "/styles\" Target=\"styles.xml\"/>"
             + "</Relationships>";
 
-    // fills: 0 none, 1 gray125 (both required by Excel), 2 header, 3..7 statuses
-    private static final String[] STATUS_FILLS = {"FFDDEBF7", "FFEDEDED", "FFE2EFDA", "FFFCE4EC", "FFFADBD8"};
+    // fills: 0 none, 1 gray125 (both required by Excel), 2 header, 3..8 statuses
+    private static final String[] STATUS_FILLS = {"FFDDEBF7", "FFEDEDED", "FFE2EFDA", "FFFCE4EC", "FFFADBD8", "FFE2E8F0"};
 
     private static final String STYLES = buildStyles();
 
@@ -190,7 +190,8 @@ final class TableFormats {
         s.append("</cols><sheetData>");
 
         s.append("<row r=\"1\" ht=\"24\" customHeight=\"1\">");
-        for (int i = 0; i < HEADERS.length; i++) text(s, i, 1, HEADERS[i], S_HEADER);
+        boolean anime = all.stream().allMatch(a -> a.getCategory() == null || a.getCategory() == com.animetracker.model.Category.ANIME);
+        for (int i = 0; i < HEADERS.length; i++) text(s, i, 1, i == 1 && !anime ? "Original title" : HEADERS[i], S_HEADER);
         s.append("</row>");
 
         int row = 2;
@@ -208,6 +209,9 @@ final class TableFormats {
             if (a.getGenres() != null && !a.getGenres().isEmpty()) text(s, 7, row, String.join(", ", a.getGenres()), S_TEXT);
             text(s, 8, row, a.getImagePath(), S_TEXT);
             text(s, 9, row, a.getDescription() == null ? null : a.getDescription().replace("\r\n", "\n").replace('\r', '\n').strip(), S_TEXT);
+            if (a.getCategory() != null) text(s, 10, row, a.getCategory().name(), S_CENTER);
+            text(s, 11, row, a.getKind(), S_CENTER);
+            if (Boolean.TRUE.equals(a.getAdult())) text(s, 12, row, "yes", S_CENTER);
             s.append("</row>");
             row++;
         }
@@ -223,6 +227,7 @@ final class TableFormats {
             case WILL_WATCH: return 1;
             case WATCHED:    return 2;
             case FAVORITE:   return 3;
+            case AXED:       return 5;
             default:         return 4;
         }
     }
@@ -491,6 +496,8 @@ final class TableFormats {
         }
         aliases.put("name", "russianName");
         aliases.put("japanese", "japaneseName");
+        aliases.put("originaltitle", "japaneseName");
+        aliases.put("original", "japaneseName");
         aliases.put("imageurl", "imagePath");
         aliases.put("totalepisodes", "episodeCount");
         for (int i = 0; i < header.size(); i++) {

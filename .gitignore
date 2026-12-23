@@ -39,3 +39,5 @@ Thumbs.db
 
 # Local DB backups (personal data)
 DB backup/
+
+config/

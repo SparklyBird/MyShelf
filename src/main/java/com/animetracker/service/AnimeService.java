@@ -5,6 +5,7 @@ import com.animetracker.dto.AnimeResponse;
 import com.animetracker.mapper.AnimeMapper;
 import com.animetracker.model.Anime;
 import com.animetracker.model.AnimeStatus;
+import com.animetracker.model.Category;
 import com.animetracker.repository.AnimeRepository;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.DeserializationFeature;
@@ -44,19 +45,20 @@ public class AnimeService {
     private String uploadDir;
 
     @Transactional(readOnly = true)
-    public List<AnimeResponse> getByStatus(AnimeStatus status) {
+    public List<AnimeResponse> getByStatus(Category category, AnimeStatus status) {
         log.debug("Fetching all anime by status: {}", status);
-        return animeRepository.findByStatusOrderByIdDesc(status)
+        return animeRepository.findByCategoryAndStatusOrderByIdDesc(category, status)
                 .stream().map(animeMapper::toResponse).collect(Collectors.toList());
     }
 
     @Transactional(readOnly = true)
-    public java.util.Map<String, Object> getByStatusPaged(AnimeStatus status, int page, int size) {
+    public java.util.Map<String, Object> getByStatusPaged(Category category, AnimeStatus status, boolean hideAdult,
+                                                          String kind, int page, int size) {
         log.debug("Fetching anime by status={} page={} size={}", status, page, size);
         org.springframework.data.domain.Pageable pageable =
             org.springframework.data.domain.PageRequest.of(page, size);
         org.springframework.data.domain.Page<AnimeResponse> result =
-            animeRepository.findByStatusOrderByIdDesc(status, pageable)
+            animeRepository.findPage(category, status, hideAdult, kind, pageable)
                 .map(animeMapper::toResponse);
         java.util.Map<String, Object> response = new java.util.LinkedHashMap<>();
         response.put("content", result.getContent());
@@ -68,23 +70,31 @@ public class AnimeService {
     }
 
     @Transactional(readOnly = true)
-    public List<AnimeResponse> searchAnime(String query, AnimeStatus status) {
+    public List<AnimeResponse> searchAnime(Category category, String query, AnimeStatus status) {
         log.debug("Searching anime query='{}' status={}", query, status);
-        List<Anime> results = (status != null)
-                ? animeRepository.searchByNameAndStatus(query, status)
-                : animeRepository.searchByName(query);
+        List<Anime> results = animeRepository.search(category, query, status);
         return results.stream().map(animeMapper::toResponse).collect(Collectors.toList());
     }
 
     @Transactional(readOnly = true)
-    public Map<String, Long> getCounts() {
-        return Map.of(
-                "WATCHING",  animeRepository.countByStatus(AnimeStatus.WATCHING),
-                "WILL_WATCH",animeRepository.countByStatus(AnimeStatus.WILL_WATCH),
-                "WATCHED",   animeRepository.countByStatus(AnimeStatus.WATCHED),
-                "FAVORITE",  animeRepository.countByStatus(AnimeStatus.FAVORITE),
-                "DROPPED",   animeRepository.countByStatus(AnimeStatus.DROPPED)
-        );
+    public Map<String, Long> getCounts(Category category, boolean hideAdult) {
+        Map<String, Long> counts = new LinkedHashMap<>();
+        for (AnimeStatus status : AnimeStatus.values()) {
+            counts.put(status.name(), hideAdult
+                    ? animeRepository.countByCategoryAndStatusAndAdultFalse(category, status)
+                    : animeRepository.countByCategoryAndStatus(category, status));
+        }
+        return counts;
+    }
+
+    /** The 18+ mark belongs to the title, so the main entry and its Favorites copy change together. */
+    @Transactional
+    public AnimeResponse setAdult(Long id, boolean adult) {
+        Anime anime = findById(id);
+        anime.setAdult(adult);
+        animeRepository.findByCategoryAndRussianNameIgnoreCase(anime.getCategory(), anime.getRussianName())
+                .forEach(copy -> copy.setAdult(adult));
+        return animeMapper.toResponse(animeRepository.save(anime));
     }
 
     @Transactional(readOnly = true)
@@ -108,11 +118,12 @@ public class AnimeService {
         List<Anime> entities = requests.stream()
             .filter(r -> r.getRussianName() != null && !r.getRussianName().isBlank())
             .filter(r -> {
-                String key = r.getRussianName().trim().toLowerCase();
+                Category category = r.getCategory() == null ? Category.ANIME : r.getCategory();
+                String key = category + "|" + r.getRussianName().trim().toLowerCase();
                 if (r.getStatus() == AnimeStatus.FAVORITE) {
                     // Favorites: only skip if already exists IN favorites (other sections allowed)
                     if (batchFavorites.contains(key) ||
-                        animeRepository.existsByRussianNameIgnoreCaseAndStatus(r.getRussianName().trim(), AnimeStatus.FAVORITE)) {
+                        animeRepository.existsByCategoryAndRussianNameIgnoreCaseAndStatus(category, r.getRussianName().trim(), AnimeStatus.FAVORITE)) {
                         log.info("Skipping duplicate favorite: {}", r.getRussianName());
                         return false;
                     }
@@ -120,7 +131,7 @@ public class AnimeService {
                     return true;
                 } else {
                     if (batchOthers.contains(key) ||
-                        animeRepository.existsByRussianNameIgnoreCase(r.getRussianName().trim())) {
+                        animeRepository.existsByCategoryAndRussianNameIgnoreCase(category, r.getRussianName().trim())) {
                         log.info("Skipping duplicate: {}", r.getRussianName());
                         return false;
                     }
@@ -153,7 +164,7 @@ public class AnimeService {
         List<Long> toDelete = new java.util.ArrayList<>();
         all.sort(java.util.Comparator.comparing(Anime::getId));
         for (Anime a : all) {
-            String name = a.getRussianName() == null ? "" : a.getRussianName().trim().toLowerCase();
+            String name = a.getCategory() + "|" + (a.getRussianName() == null ? "" : a.getRussianName().trim().toLowerCase());
             boolean isFav = AnimeStatus.FAVORITE.equals(a.getStatus());
             java.util.Set<String> bucket = isFav ? seenFav : seenNonFav;
             if (!bucket.add(name)) {
@@ -194,17 +205,18 @@ public class AnimeService {
     /** Section order used by every export, so files are stable and diffable. */
     private static final List<AnimeStatus> EXPORT_ORDER = List.of(
             AnimeStatus.WATCHING, AnimeStatus.WILL_WATCH, AnimeStatus.WATCHED,
-            AnimeStatus.FAVORITE, AnimeStatus.DROPPED);
+            AnimeStatus.FAVORITE, AnimeStatus.AXED, AnimeStatus.DROPPED);
 
     private static final List<String> CSV_HEADER = List.of(
             "russianName", "japaneseName", "status", "rating", "genres",
-            "year", "episodeCount", "episodesWatched", "description", "imagePath");
+            "year", "episodeCount", "episodesWatched", "description", "imagePath",
+            "category", "kind", "adult");
 
     /** Bare title lists carry no section, so they land here. */
     private static final AnimeStatus DEFAULT_IMPORT_STATUS = AnimeStatus.WILL_WATCH;
 
     @Transactional(readOnly = true)
-    public String exportAll(String format) {
+    public String exportAll(String format, Category category) {
         String normalised = format == null ? "" : format.toLowerCase();
         if (!List.of("json", "csv", "txt").contains(normalised)) {
             throw new IllegalArgumentException("Unsupported export format: " + format);
@@ -212,7 +224,7 @@ public class AnimeService {
 
         List<AnimeResponse> all = new ArrayList<>();
         for (AnimeStatus status : EXPORT_ORDER) {
-            all.addAll(animeRepository.findByStatusOrderByIdDesc(status)
+            all.addAll(animeRepository.findByCategoryAndStatusOrderByIdDesc(category, status)
                     .stream().map(animeMapper::toResponse).collect(Collectors.toList()));
         }
         log.info("Exporting {} entries as {}", all.size(), normalised);
@@ -220,16 +232,16 @@ public class AnimeService {
         switch (normalised) {
             case "json": return toJson(all);
             case "csv":  return toCsv(all);
-            default:     return toTxt(all);
+            default:     return toTxt(all, category);
         }
     }
 
     /** Styled Excel workbook: column widths, colours, frozen header, filter, real numbers. */
     @Transactional(readOnly = true)
-    public byte[] exportXlsx() {
+    public byte[] exportXlsx(Category category) {
         List<AnimeResponse> all = new ArrayList<>();
         for (AnimeStatus status : EXPORT_ORDER) {
-            all.addAll(animeRepository.findByStatusOrderByIdDesc(status)
+            all.addAll(animeRepository.findByCategoryAndStatusOrderByIdDesc(category, status)
                     .stream().map(animeMapper::toResponse).collect(Collectors.toList()));
         }
         log.info("Exporting {} entries as xlsx", all.size());
@@ -237,7 +249,7 @@ public class AnimeService {
     }
 
     @Transactional
-    public Map<String, Object> importFile(MultipartFile file) throws IOException {
+    public Map<String, Object> importFile(MultipartFile file, Category target) throws IOException {
         String filename = file.getOriginalFilename() == null ? "" : file.getOriginalFilename().toLowerCase();
         String content = new String(file.getBytes(), StandardCharsets.UTF_8);
         if (!content.isEmpty() && content.charAt(0) == '\uFEFF') {
@@ -252,6 +264,9 @@ public class AnimeService {
 
         // status is NOT NULL on the entity, so nothing may reach the mapper without one
         parsed.forEach(r -> { if (r.getStatus() == null) r.setStatus(DEFAULT_IMPORT_STATUS); });
+
+        // files made before categories existed land in the category that is open
+        parsed.forEach(r -> { if (r.getCategory() == null) r.setCategory(target); });
 
         int total = parsed.size();
         int imported = bulkCreate(parsed).size();
@@ -292,7 +307,10 @@ public class AnimeService {
               .append(csv(str(a.getEpisodeCount()))).append(',')
               .append(csv(str(a.getEpisodesWatched()))).append(',')
               .append(csv(TableFormats.flatten(a.getDescription()))).append(',')
-              .append(csv(a.getImagePath())).append("\r\n");
+              .append(csv(a.getImagePath())).append(',')
+              .append(csv(a.getCategory() == null ? null : a.getCategory().name())).append(',')
+              .append(csv(a.getKind())).append(',')
+              .append(csv(Boolean.TRUE.equals(a.getAdult()) ? "yes" : null)).append("\r\n");
         }
         return sb.toString();
     }
@@ -328,13 +346,17 @@ public class AnimeService {
             r.setEpisodesWatched(parseInt(cell(row, header, "episodeswatched")));
             r.setDescription(blankToNull(TableFormats.unflatten(cell(row, header, "description"))));
             r.setImagePath(blankToNull(cell(row, header, "imagepath")));
+            r.setCategory(parseCategory(cell(row, header, "category")));
+            r.setKind(blankToNull(cell(row, header, "kind")));
+            String adult = blankToNull(cell(row, header, "adult"));
+            r.setAdult(adult == null ? null : adult.equalsIgnoreCase("yes") || adult.equalsIgnoreCase("true"));
             out.add(r);
         }
         return out;
     }
 
-    private String toTxt(List<AnimeResponse> all) {
-        return TxtFormat.write(all, EXPORT_ORDER, java.time.LocalDateTime.now());
+    private String toTxt(List<AnimeResponse> all, Category category) {
+        return TxtFormat.write(all, EXPORT_ORDER, java.time.LocalDateTime.now(), category);
     }
 
     /**
@@ -429,9 +451,19 @@ public class AnimeService {
                 return status;
             }
         }
+        if ("reading".equalsIgnoreCase(value))    return AnimeStatus.WATCHING;
+        if ("will read".equalsIgnoreCase(value))  return AnimeStatus.WILL_WATCH;
         if ("will watch".equalsIgnoreCase(value)) return AnimeStatus.WILL_WATCH;
         if ("finished".equalsIgnoreCase(value))   return AnimeStatus.WATCHED;
         if ("favorite".equalsIgnoreCase(value))   return AnimeStatus.FAVORITE;
+        return null;
+    }
+
+    private Category parseCategory(String raw) {
+        if (raw == null) return null;
+        for (Category category : Category.values()) {
+            if (category.name().equalsIgnoreCase(raw.trim())) return category;
+        }
         return null;
     }
 

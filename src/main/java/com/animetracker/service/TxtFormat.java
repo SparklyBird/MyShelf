@@ -3,6 +3,7 @@ package com.animetracker.service;
 import com.animetracker.dto.AnimeRequest;
 import com.animetracker.dto.AnimeResponse;
 import com.animetracker.model.AnimeStatus;
+import com.animetracker.model.Category;
 
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -72,7 +73,8 @@ final class TxtFormat {
     private static final DateTimeFormatter STAMP = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
 
     private static final Set<String> LABELS = Set.of(
-            "japanese", "rating", "year", "episodes", "genres", "image", "description", "status");
+            "japanese", "original", "rating", "year", "episodes", "genres", "image", "description", "status",
+            "category", "type", "adult");
 
     private static final Pattern FIELD_LINE = Pattern.compile("^\\s+([A-Za-z]+)\\s*:[ \\t]?(.*)$");
     private static final Pattern COUNT_SUFFIX = Pattern.compile("\\s*\\(\\d+\\)\\s*$");
@@ -81,10 +83,12 @@ final class TxtFormat {
 
     // ─── write ────────────────────────────────────────────────
 
-    static String write(List<AnimeResponse> all, List<AnimeStatus> order, LocalDateTime exportedAt) {
+    static String write(List<AnimeResponse> all, List<AnimeStatus> order, LocalDateTime exportedAt,
+                        Category category) {
         StringBuilder sb = new StringBuilder();
         line(sb, HEAVY);
-        line(sb, "# Anime Tracker export");
+        line(sb, category == Category.READING ? "# Reading Tracker export"
+                : category == Category.SCREEN ? "# Movies & Series Tracker export" : "# Anime Tracker export");
         line(sb, "# Exported: " + exportedAt.format(STAMP));
         line(sb, "# Total: " + all.size() + " titles");
         line(sb, HEAVY);
@@ -97,7 +101,7 @@ final class TxtFormat {
 
             line(sb, "");
             line(sb, HEAVY);
-            line(sb, "# " + status.getDisplayName() + " (" + section.size() + ")");
+            line(sb, "# " + sectionName(status, category) + " (" + section.size() + ")");
             line(sb, HEAVY);
             line(sb, "");
 
@@ -110,17 +114,29 @@ final class TxtFormat {
         return sb.toString();
     }
 
+    private static String sectionName(AnimeStatus status, Category category) {
+        if (category == Category.READING) {
+            if (status == AnimeStatus.WATCHING) return "Reading";
+            if (status == AnimeStatus.WILL_WATCH) return "Will Read";
+            if (status == AnimeStatus.WATCHED) return "Finished";
+        }
+        return status.getDisplayName();
+    }
+
     private static void entry(StringBuilder sb, AnimeResponse a) {
         String title = oneLine(a.getRussianName());
         line(sb, title.isEmpty() ? "(untitled)" : title);
 
-        field(sb, "Japanese", orDash(oneLine(a.getJapaneseName())));
+        field(sb, a.getCategory() == null || a.getCategory() == Category.ANIME ? "Japanese" : "Original", orDash(oneLine(a.getJapaneseName())));
         field(sb, "Rating", ratingText(a.getRating()));
         field(sb, "Year", a.getYear() == null ? EMPTY : String.valueOf(a.getYear()));
         field(sb, "Episodes", episodesText(a.getEpisodesWatched(), a.getEpisodeCount()));
         field(sb, "Genres", a.getGenres() == null || a.getGenres().isEmpty()
                 ? EMPTY : String.join(", ", a.getGenres()));
         field(sb, "Image", orDash(oneLine(a.getImagePath())));
+        if (a.getCategory() != null && a.getCategory() != Category.ANIME) field(sb, "Category", a.getCategory().name());
+        if (a.getKind() != null) field(sb, "Type", a.getKind());
+        if (Boolean.TRUE.equals(a.getAdult())) field(sb, "Adult", "yes");
 
         String description = a.getDescription() == null ? ""
                 : a.getDescription().replace("\r\n", "\n").replace('\r', '\n').strip();
@@ -248,12 +264,20 @@ final class TxtFormat {
 
         private void applyField(String label, String value) {
             switch (label) {
+                case "original":
                 case "japanese":    current.setJapaneseName(dashToNull(value)); break;
                 case "rating":      current.setRating(parseRating(value)); break;
                 case "year":        current.setYear(parseWholeNumber(value)); break;
                 case "episodes":    applyEpisodes(value); break;
                 case "genres":      current.setGenres(parseGenres(value)); break;
                 case "image":       current.setImagePath(dashToNull(value)); break;
+                case "type":        current.setKind(dashToNull(value)); break;
+                case "adult":       current.setAdult(value.equalsIgnoreCase("yes")); break;
+                case "category":
+                    for (Category c : Category.values()) {
+                        if (c.name().equalsIgnoreCase(value)) current.setCategory(c);
+                    }
+                    break;
                 case "status": {
                     AnimeStatus parsed = statusParser.apply(value);
                     if (parsed != null) currentStatus = parsed;

@@ -4,7 +4,7 @@
   <meta charset="UTF-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title>Anime Tracker</title>
-  <link rel="stylesheet" href="/css/style.css?v=44"/>
+  <link rel="stylesheet" href="/css/style.css?v=49"/>
 </head>
 <body>
 
@@ -12,7 +12,14 @@
 <div class="sticky-top">
 <header class="site-header">
   <div class="header-left">
-    <span class="logo">🎌 Anime Tracker</span>
+    <div class="cat-wrap" id="catWrap">
+      <button class="logo logo-btn" id="logoBtn" onclick="toggleCatMenu()"></button>
+      <div class="export-dropdown cat-dropdown hidden" id="catMenu">
+        <button onclick="switchCategory('ANIME')">🎌 Anime</button>
+        <button onclick="switchCategory('READING')">📖 Reading</button>
+        <button onclick="switchCategory('SCREEN')">🎬 Movies &amp; Series</button>
+      </div>
+    </div>
   </div>
   <div class="header-center">
     <div class="search-wrap">
@@ -44,6 +51,10 @@
     <span class="tab-dot" style="background:#FFD60A"></span>
     Favorite <span class="tab-count" data-status="FAVORITE">0</span>
   </button>
+  <button class="tab hidden" data-status="AXED">
+    <span class="tab-dot" style="background:#94A3B8"></span>
+    Axed <span class="tab-count" data-status="AXED">0</span>
+  </button>
   <button class="tab" data-status="DROPPED">
     <span class="tab-dot" style="background:#EF233C"></span>
     Dropped <span class="tab-count" data-status="DROPPED">0</span>
@@ -55,6 +66,13 @@
 <div class="toolbar">
   <span id="resultCount" class="result-count"></span>
   <div class="toolbar-right">
+    <select id="kindSelect" class="hidden" onchange="setKind(this.value)">
+      <option value="">All types</option>
+      <option value="MANGA">Manga</option>
+      <option value="MANHWA">Manhwa</option>
+      <option value="MANHUA">Manhua</option>
+    </select>
+    <button id="adultBtn" class="btn-filter" onclick="toggleHideAdult()">Hide 18+</button>
     <label for="sortSelect" class="sort-label">Sort:</label>
     <select id="sortSelect">
       <option value="date_desc" selected>Newest first</option>
@@ -181,11 +199,11 @@
         </div>
         <div class="form-fields-col">
           <div class="field-row">
-            <label>Russian Name *</label>
+            <label><span id="lblName">Russian Name</span> *</label>
             <input id="fRussianName" type="text" placeholder="Название на русском…"/>
           </div>
           <div class="field-row">
-            <label>Japanese Name <small>(romaji)</small></label>
+            <label><span id="lblOriginal">Japanese Name</span> <small id="lblRomaji">(romaji)</small></label>
             <input id="fJapaneseName" type="text" placeholder="e.g. Shingeki no Kyojin"/>
           </div>
           <div class="field-row two-col">
@@ -203,13 +221,22 @@
               <input id="fYear" type="number" placeholder="2024" min="1960" max="2035"/>
             </div>
           </div>
+          <div class="field-row hidden" id="kindRow">
+            <label>Type</label>
+            <select id="fKind">
+              <option value="">Unknown</option>
+              <option value="MANGA">Manga</option>
+              <option value="MANHWA">Manhwa</option>
+              <option value="MANHUA">Manhua</option>
+            </select>
+          </div>
           <div class="field-row two-col">
             <div>
-              <label>Episodes total</label>
+              <label id="lblTotal">Episodes total</label>
               <input id="fEpisodeCount" type="number" placeholder="12" min="1"/>
             </div>
             <div>
-              <label>Watched ep.</label>
+              <label id="lblDone">Watched ep.</label>
               <input id="fEpisodesWatched" type="number" placeholder="0" min="0"/>
             </div>
           </div>
@@ -246,6 +273,7 @@
           <button id="tenraiBtn" class="btn-accent" onclick="doTenraiSearch()">Search MAL</button>
         </div>
         <div id="tenraiResults" class="tenrai-results hidden"></div>
+        <small id="tmdbCredit" class="tmdb-credit hidden">This product uses the TMDB API but is not endorsed or certified by TMDB.</small>
       </div>
     </div>
 
@@ -256,6 +284,7 @@
 <div id="detailModal" class="modal-backdrop hidden">
   <div class="modal-box modal-detail">
     <button class="modal-close" onclick="closeModal('detailModal')">✕</button>
+    <button class="btn-adult" id="detailAdultBtn">18+</button>
     <div class="detail-layout">
       <div class="detail-poster-col">
         <img id="detailImg" src="" alt="poster" class="detail-poster"/>
@@ -336,6 +365,6 @@
 
 <div id="toast" class="toast hidden"></div>
 
-<script src="/js/app.js?v=53"></script>
+<script src="/js/app.js?v=58"></script>
 </body>
 </html>

@@ -1,6 +1,7 @@
 package com.animetracker.dto;
 
 import com.animetracker.model.AnimeStatus;
+import com.animetracker.model.Category;
 import lombok.Data;
 
 import java.time.LocalDateTime;
@@ -22,4 +23,7 @@ public class AnimeResponse {
     private Integer episodesWatched;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
+    private Category category;
+    private Boolean adult;
+    private String kind;
 }

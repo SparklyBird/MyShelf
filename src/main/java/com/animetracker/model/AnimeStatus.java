@@ -5,7 +5,9 @@ public enum AnimeStatus {
     WILL_WATCH("Plan to Watch"),
     WATCHED("Watched"),
     FAVORITE("Favorites"),
-    DROPPED("Dropped");
+    DROPPED("Dropped"),
+    /** Reading only: cancelled by the author or publisher, no continuation. */
+    AXED("Axed");
 
     private final String displayName;
 

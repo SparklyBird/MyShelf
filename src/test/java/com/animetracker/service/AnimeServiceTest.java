@@ -5,6 +5,7 @@ import com.animetracker.dto.AnimeResponse;
 import com.animetracker.mapper.AnimeMapper;
 import com.animetracker.model.Anime;
 import com.animetracker.model.AnimeStatus;
+import com.animetracker.model.Category;
 import com.animetracker.repository.AnimeRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
@@ -86,10 +87,10 @@ class AnimeServiceTest {
     void getByStatus_returnsMappedList() {
         Anime a = Anime.builder().id(1L).russianName("Тест").status(AnimeStatus.FAVORITE).build();
         AnimeResponse r = new AnimeResponse(); r.setId(1L);
-        when(animeRepository.findByStatusOrderByIdDesc(AnimeStatus.FAVORITE)).thenReturn(List.of(a));
+        when(animeRepository.findByCategoryAndStatusOrderByIdDesc(Category.ANIME, AnimeStatus.FAVORITE)).thenReturn(List.of(a));
         when(animeMapper.toResponse(a)).thenReturn(r);
 
-        List<AnimeResponse> result = animeService.getByStatus(AnimeStatus.FAVORITE);
+        List<AnimeResponse> result = animeService.getByStatus(Category.ANIME, AnimeStatus.FAVORITE);
 
         assertThat(result).hasSize(1);
         assertThat(result.get(0).getId()).isEqualTo(1L);
@@ -117,7 +118,7 @@ class AnimeServiceTest {
         stubAllSectionsEmptyExcept(AnimeStatus.WATCHING, entity);
         when(animeMapper.toResponse(entity)).thenReturn(r);
 
-        String csv = animeService.exportAll("csv");
+        String csv = animeService.exportAll("csv", Category.ANIME);
 
         assertThat(csv).startsWith("russianName,japaneseName,status,rating,genres,");
         assertThat(csv).contains("\"Блич, часть 1\"");
@@ -135,7 +136,7 @@ class AnimeServiceTest {
         stubAllSectionsEmptyExcept(AnimeStatus.DROPPED, entity);
         when(animeMapper.toResponse(entity)).thenReturn(r);
 
-        String txt = animeService.exportAll("txt");
+        String txt = animeService.exportAll("txt", Category.ANIME);
 
         assertThat(txt).contains("# Dropped");
         assertThat(txt).contains("Наруто");
@@ -144,7 +145,7 @@ class AnimeServiceTest {
 
     @Test
     void exportAll_rejectsUnknownFormat() {
-        assertThatThrownBy(() -> animeService.exportAll("xml"))
+        assertThatThrownBy(() -> animeService.exportAll("xml", Category.ANIME))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("xml");
     }
@@ -175,7 +176,7 @@ class AnimeServiceTest {
         stubAllSectionsEmptyExcept(AnimeStatus.WATCHED, entity);
         when(animeMapper.toResponse(entity)).thenReturn(r);
 
-        String json = animeService.exportAll("json");
+        String json = animeService.exportAll("json", Category.ANIME);
         assertThat(json).contains("Стальной алхимик");
 
         AnimeRequest back = importAndCaptureSingle(json, "backup.json");
@@ -196,7 +197,7 @@ class AnimeServiceTest {
                    + "\"Блич, часть 1\",\"Bleach\",\"FAVORITE\",\"4.5\",\"Экшен;Сёнэн\","
                    + "\"2004\",\"366\",\"12\",\"He said \"\"hi\"\"\",\"\"\r\n";
 
-        when(animeRepository.existsByRussianNameIgnoreCaseAndStatus(anyString(), eq(AnimeStatus.FAVORITE)))
+        when(animeRepository.existsByCategoryAndRussianNameIgnoreCaseAndStatus(eq(Category.ANIME), anyString(), eq(AnimeStatus.FAVORITE)))
                 .thenReturn(false);
 
         AnimeRequest back = importAndCaptureSingle(csv, "backup.csv");
@@ -216,13 +217,13 @@ class AnimeServiceTest {
         MockMultipartFile file = new MockMultipartFile("file", "backup.txt", "text/plain",
                 txt.getBytes(StandardCharsets.UTF_8));
 
-        when(animeRepository.existsByRussianNameIgnoreCase(anyString())).thenReturn(false);
-        when(animeRepository.existsByRussianNameIgnoreCaseAndStatus(anyString(), eq(AnimeStatus.FAVORITE)))
+        when(animeRepository.existsByCategoryAndRussianNameIgnoreCase(eq(Category.ANIME), anyString())).thenReturn(false);
+        when(animeRepository.existsByCategoryAndRussianNameIgnoreCaseAndStatus(eq(Category.ANIME), anyString(), eq(AnimeStatus.FAVORITE)))
                 .thenReturn(false);
         when(animeMapper.toEntity(any(AnimeRequest.class))).thenReturn(Anime.builder().build());
         when(animeRepository.saveAll(anyList())).thenAnswer(inv -> inv.getArgument(0));
 
-        Map<String, Object> result = animeService.importFile(file);
+        Map<String, Object> result = animeService.importFile(file, Category.ANIME);
 
         ArgumentCaptor<AnimeRequest> captor = ArgumentCaptor.forClass(AnimeRequest.class);
         verify(animeMapper, times(2)).toEntity(captor.capture());
@@ -241,11 +242,11 @@ class AnimeServiceTest {
         MockMultipartFile file = new MockMultipartFile("file", "list.txt", "text/plain",
                 "Наруто\n\n   Блич   \n".getBytes(StandardCharsets.UTF_8));
 
-        when(animeRepository.existsByRussianNameIgnoreCase(anyString())).thenReturn(false);
+        when(animeRepository.existsByCategoryAndRussianNameIgnoreCase(eq(Category.ANIME), anyString())).thenReturn(false);
         when(animeMapper.toEntity(any(AnimeRequest.class))).thenReturn(Anime.builder().build());
         when(animeRepository.saveAll(anyList())).thenAnswer(inv -> inv.getArgument(0));
 
-        animeService.importFile(file);
+        animeService.importFile(file, Category.ANIME);
 
         ArgumentCaptor<AnimeRequest> captor = ArgumentCaptor.forClass(AnimeRequest.class);
         verify(animeMapper, times(2)).toEntity(captor.capture());
@@ -262,12 +263,12 @@ class AnimeServiceTest {
                 "Наруто\nБлич\n".getBytes(StandardCharsets.UTF_8));
 
         // "Наруто" already exists, "Блич" does not
-        when(animeRepository.existsByRussianNameIgnoreCase("Наруто")).thenReturn(true);
-        when(animeRepository.existsByRussianNameIgnoreCase("Блич")).thenReturn(false);
+        when(animeRepository.existsByCategoryAndRussianNameIgnoreCase(Category.ANIME, "Наруто")).thenReturn(true);
+        when(animeRepository.existsByCategoryAndRussianNameIgnoreCase(Category.ANIME, "Блич")).thenReturn(false);
         when(animeMapper.toEntity(any(AnimeRequest.class))).thenReturn(Anime.builder().build());
         when(animeRepository.saveAll(anyList())).thenAnswer(inv -> inv.getArgument(0));
 
-        Map<String, Object> result = animeService.importFile(file);
+        Map<String, Object> result = animeService.importFile(file, Category.ANIME);
 
         assertThat(result).containsEntry("parsed", 2)
                           .containsEntry("imported", 1)
@@ -278,8 +279,8 @@ class AnimeServiceTest {
 
     /** exportAll walks all five sections; only one of them should return anything. */
     private void stubAllSectionsEmptyExcept(AnimeStatus status, Anime entity) {
-        when(animeRepository.findByStatusOrderByIdDesc(any(AnimeStatus.class))).thenReturn(List.of());
-        when(animeRepository.findByStatusOrderByIdDesc(status)).thenReturn(List.of(entity));
+        when(animeRepository.findByCategoryAndStatusOrderByIdDesc(eq(Category.ANIME), any(AnimeStatus.class))).thenReturn(List.of());
+        when(animeRepository.findByCategoryAndStatusOrderByIdDesc(Category.ANIME, status)).thenReturn(List.of(entity));
     }
 
     /** Feeds content through importFile and returns the single AnimeRequest that reached the mapper. */
@@ -290,7 +291,7 @@ class AnimeServiceTest {
         when(animeMapper.toEntity(any(AnimeRequest.class))).thenReturn(Anime.builder().build());
         when(animeRepository.saveAll(anyList())).thenAnswer(inv -> inv.getArgument(0));
 
-        animeService.importFile(file);
+        animeService.importFile(file, Category.ANIME);
 
         ArgumentCaptor<AnimeRequest> captor = ArgumentCaptor.forClass(AnimeRequest.class);
         verify(animeMapper).toEntity(captor.capture());

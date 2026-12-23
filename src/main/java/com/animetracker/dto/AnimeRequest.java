@@ -1,6 +1,7 @@
 package com.animetracker.dto;
 
 import com.animetracker.model.AnimeStatus;
+import com.animetracker.model.Category;
 import lombok.Data;
 
 import java.util.List;
@@ -17,4 +18,7 @@ public class AnimeRequest {
     private Integer episodeCount;
     private Integer episodesWatched;
     private String imagePath;
+    private Category category;
+    private Boolean adult;
+    private String kind;
 }
