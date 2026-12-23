@@ -1,7 +1,7 @@
 # 🎌 Anime Tracker
 
-A personal anime list manager built with **Spring Boot** + **vanilla JS**.  
-Track what you're watching, finished, dropped, or plan to watch — with posters, descriptions, genres, and MAL scores pulled automatically.
+A personal tracker for **anime**, **manga / manhwa / manhua**, and **movies & series**, built with **Spring Boot** + **vanilla JS**.  
+Track what you're watching or reading, finished, dropped, or plan to start — with posters, descriptions, genres, and episode or chapter counts pulled automatically.
 
 ![Java](https://img.shields.io/badge/Java-17-orange?style=flat-square)
 ![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.x-brightgreen?style=flat-square)
@@ -27,20 +27,42 @@ Track what you're watching, finished, dropped, or plan to watch — with posters
 
 ## ✨ Features
 
-- **5 sections** — Watching, Will Watch, Finished, Favorite, Dropped
-- **⭐ Favorite toggle** — add or remove anime from Favorites with one click in the detail modal
-- **🗑️ Cascade delete** — removing anime from any list also removes its paired Favorites entry automatically
-- **📊 Rating sync** — ratings automatically sync between main list and Favorites entry
-- **🔍 Grouped search** — search results organized by section with color-coded headers
-- **Auto-fill from MAL** — type a Russian title, routes through Shikimori → romaji → MyAnimeList to fetch poster, genres, synopsis, episode count and score automatically
-- **🔄 AniList fallback** — if Tenrai/MAL is unavailable, automatically retries the search via AniList GraphQL
+### Three trackers in one app
+
+Click the logo to switch. Each tracker has its own lists, counts, and accent color.
+
+| Tracker | What it holds | Lists | Info comes from |
+|---------|---------------|-------|-----------------|
+| 🎌 **Anime** | Anime series and movies | Watching, Will Watch, Finished, Favorite, Dropped | MyAnimeList, Shikimori, AniList |
+| 📖 **Reading** | Manga, manhwa, manhua | Reading, Will Read, Finished, Axed, Dropped | AniList, MangaDex |
+| 🎬 **Movies & Series** | Movies and TV series | Watching, Will Watch, Finished, Favorite, Dropped | TMDB *(free key needed)* |
+
+### Auto-fill
+
+- **Search and fill** — pick a search result to fill in the title, poster, genres, description, year, and episode or chapter count
+- **Anime** — type a Russian title, routes through Shikimori → romaji → MyAnimeList; if Tenrai/MAL is unavailable, retries via AniList GraphQL
+- **Reading** — searches AniList and MangaDex together, by English or original title
+- **Movies & Series** — searches TMDB in Russian or English
 - **⚡ Quick auto-fill** — one-click fill per card without opening any modal
-- **Bulk import** — paste a plain text list of titles, or import an existing CSV / JSON / XLSX backup
-- **Export** — save your full list as Excel (XLSX), CSV, JSON, or TXT at any time
+
+### Organizing
+
+- **⭐ Favorite toggle** — add or remove a title from Favorites with one click in the detail modal (Anime, Movies & Series)
+- **🪓 Axed list** — for manga and manhwa that were cancelled and won't continue (Reading)
+- **🔞 18+ mark** — mark a title as 18+ in the detail modal, and hide marked titles with one button (Anime, Reading)
+- **Type filter** — Manga / Manhwa / Manhua, or Movie / Series
 - **Filters** — by genre, year range, and minimum rating
-- **Duplicate protection** — prevents adding the same anime twice (with a Favorites exception)
+- **🔍 Grouped search** — search results organized by list with color-coded headers
+- **📊 Rating sync** — ratings automatically sync between the main list and the Favorites entry
+- **🗑️ Cascade delete** — removing a title from any list also removes its paired Favorites entry automatically
+- **Duplicate protection** — prevents adding the same title twice within a tracker (with a Favorites exception)
+
+### Import, export, and the rest
+
+- **Bulk import** — paste a plain text list of titles, or import an existing CSV / JSON / XLSX / TXT backup
+- **Export** — save the current tracker as Excel (XLSX), CSV, JSON, or TXT at any time
 - **Infinite scroll** — loads pages on demand, no pagination clicks
-- **Persistent tab** — remembers which section you were on after refresh
+- **Remembers your tracker** — after a refresh, reopens the tracker you were in and keeps your Hide 18+ choice
 - **⏻ Exit button** — gracefully shuts down the app from the browser, safely releasing the database file
 
 ---
@@ -70,6 +92,8 @@ Then open **http://localhost:8080** in your browser.
 
 The H2 database is created automatically at `./data/animedb.mv.db` on first run — this file is gitignored (it's your personal data).
 
+**Updating from an older version?** The database is upgraded automatically on the next start, and existing titles stay in the Anime tracker. Press **Exit** and copy the `data` folder first, so you have a backup.
+
 ---
 
 ## 🔧 Configuration
@@ -80,18 +104,36 @@ All settings are in `src/main/resources/application.properties`. The defaults wo
 |----------|---------|-------------|
 | `server.port` | `8080` | Port the app runs on |
 | `app.upload-dir` | `./uploads` | Where uploaded poster images are stored |
+| `tmdb.api.key` | *(empty)* | Turns on search in Movies & Series |
+
+### TMDB key (Movies & Series search)
+
+Without a key everything else works, and movies can still be added by hand.
+
+1. Create a free account at [themoviedb.org](https://www.themoviedb.org/) and request a key under **Settings → API** (free for non-commercial use).
+2. Create the file `config/application.properties` in the folder you run the app from, with this line:
+
+   ```properties
+   tmdb.api.key=YOUR_KEY
+   ```
+
+3. Restart the app.
+
+The `config` folder is gitignored, so the key never ends up in the repo. The `TMDB_API_KEY` environment variable works too.
 
 ---
 
 ## 🌐 Localization Note
 
-This app is tailored for personal use with a **Russian-first** approach:
-- **Russian titles** are the primary display name for every anime
-- **Genre tags** used in filters are in Russian (e.g. Фэнтези, Комедия, Романтика)
-- **Descriptions and Japanese romaji titles** are pulled from MAL in English
-- The auto-fill pipeline searches Shikimori (Russian anime database) first to get the correct title, then fetches full details from MyAnimeList — making Russian title lookup accurate even for obscure anime
+This app is tailored for personal use and is mostly **Russian-first**:
 
-If you fork this for your own use, genres and UI labels can be swapped to any language in `app.js` (the `GENRES` array and `STATUS_CFG` object).
+- **Anime** — Russian title first, Japanese romaji title below; descriptions come from MAL in English
+- **Movies & Series** — Russian title first, original title below; descriptions come from TMDB in Russian
+- **Reading** — English title first, original title below; descriptions are in English
+- **Genre tags** used in filters are in Russian everywhere (e.g. Фэнтези, Комедия, Романтика)
+- For anime, the auto-fill pipeline searches Shikimori (Russian anime database) first to get the correct title, then fetches full details from MyAnimeList — making Russian title lookup accurate even for obscure anime
+
+If you fork this for your own use, genres and UI labels can be swapped to any language in `app.js` (the `GENRES` and `SCREEN_GENRES` arrays, `STATUS_CFG`, and `CATEGORY_CFG`).
 
 ---
 
@@ -103,7 +145,7 @@ If you fork this for your own use, genres and UI labels can be swapped to any la
 | Backend | Spring Boot 3, Spring Data JPA |
 | Database | H2 (file-based, embedded) |
 | Frontend | Vanilla JS, HTML5, CSS3 |
-| APIs | Tenrai API (MAL wrapper), [Shikimori](https://shikimori.one/api/doc), [AniList GraphQL](https://anilist.gitbook.io/anilist-apiv2-docs/) (fallback), Google Translate (free proxy) |
+| APIs | Tenrai API (MAL wrapper), [Shikimori](https://shikimori.one/api/doc), [AniList GraphQL](https://anilist.gitbook.io/anilist-apiv2-docs/), [MangaDex](https://api.mangadex.org/docs/), [TMDB](https://developer.themoviedb.org/docs), Google Translate (free proxy) |
 | Testing | JUnit 5, Mockito, MockMvc |
 | Build | Maven |
 
@@ -115,12 +157,14 @@ If you fork this for your own use, genres and UI labels can be swapped to any la
 src/
 ├── main/
 │   ├── java/com/animetracker/
-│   │   ├── controller/       # REST endpoints (AnimeController, TenraiController, SystemController)
+│   │   ├── controller/       # REST endpoints (Anime, Tenrai, Reading, Screen, System)
 │   │   ├── service/          # Business logic
 │   │   ├── repository/       # Spring Data JPA
-│   │   ├── model/            # Anime entity, AnimeStatus enum
+│   │   ├── model/            # Anime entity, AnimeStatus and Category enums
 │   │   ├── dto/              # Request/Response DTOs
-│   │   └── mapper/           # Entity ↔ DTO conversion
+│   │   ├── mapper/           # Entity ↔ DTO conversion
+│   │   ├── config/           # Serving uploaded images
+│   │   └── init/             # Startup tasks and database upgrade
 │   └── resources/
 │       ├── application.properties
 │       └── static/           # Frontend (index.html, app.js, style.css)
@@ -129,6 +173,14 @@ src/
         ├── controller/       # MockMvc tests
         └── service/          # Mockito unit tests
 ```
+
+---
+
+## 🙏 Credits
+
+This product uses the TMDB API but is not endorsed or certified by TMDB.
+
+Anime data comes from MyAnimeList, Shikimori, and AniList. Manga, manhwa, and manhua data comes from AniList and MangaDex.
 
 ---
 
