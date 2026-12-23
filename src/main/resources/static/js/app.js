@@ -1172,7 +1172,7 @@ function showTenraiResults(items, onPick = fillFromTenrai) {
     const img   = item.images?.jpg?.image_url || '';
     const title = item.title_english || item.title || '';
     const year  = item.year || item.aired?.prop?.from?.year || '';
-    const eps   = item.episodes ? item.episodes + ' ep' : '';
+    const eps   = item.episodes ? `${item.episodes} ${isReading() ? 'ch' : 'ep'}` : '';
     const score = item.score ? '★' + item.score : '';
     const meta  = [year, eps, score].filter(Boolean).join(' · ');
     return `<div class="tenrai-card" data-i="${i}">

@@ -38,6 +38,6 @@ Thumbs.db
 *.env
 
 # Local DB backups (personal data)
-DB backup/
+DB backup*/
 
-config/
+/config/
