@@ -8,6 +8,7 @@ target/
 data/
 *.mv.db
 *.trace.db
+/backups/
 
 # ── Uploaded images (personal data) ──────────────────────
 uploads/

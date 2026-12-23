@@ -97,11 +97,22 @@ Then open **http://localhost:8080** in your browser.
 
 The H2 database is created automatically at `./data/animedb.mv.db` on first run — this file is gitignored (it's your personal data).
 
-**Updating from an older version?** The database is upgraded automatically on the next start, and existing titles stay in the Anime tracker. Press **Exit** and copy the `data` folder first, so you have a backup.
+**Updating from an older version?** The database is upgraded automatically on the next start, and existing titles stay in the Anime tracker. A copy of the database is made first.
+
+### Backups
+
+The app copies the database to the `backups` folder before every start and after you press **Exit**. The file names say when and how many titles: `backup_2026-12-23_19-40-05_2968-titles.mv.db`. It keeps the newest 5, plus the last one of each day for 14 days.
+
+It also refuses to run when titles disappear, for example after a backend change:
+
+- **The list is empty, far shorter than last time, or its file is missing** — the app stops before it touches anything. Start it once with `--app.recovery=restore` to put the newest backup back, or with `--app.recovery=accept` if the list is right as it is.
+- **Titles disappear while the app starts** (a wrong `ddl-auto`, a renamed table) — the app stops and puts the database back by itself.
+
+With Maven, set the environment variable `APP_RECOVERY` to `restore` or `accept` for that one start. The reason for the last stop is in `backups/problem.txt`. To go back to an older backup, close the app and copy that file over `data/animedb.mv.db`. Uploaded posters are not part of the backups.
 
 ### Tests
 
-`mvn verify` runs the unit tests. After that, `node .github/smoke-test.mjs` starts the built app in a temporary folder, adds titles, exports them, restarts it, and checks that nothing was lost. Both run on Windows, Linux, and macOS on every push.
+`mvn verify` runs the unit tests. After that, `node .github/smoke-test.mjs` starts the built app in a temporary folder, adds titles, exports them, restarts it, and checks that nothing was lost. Then it empties the database in two ways and checks that the app stops and brings the titles back. Both run on Windows, Linux, and macOS on every push.
 
 ---
 
@@ -113,6 +124,7 @@ All settings are in `src/main/resources/application.properties`. The defaults wo
 |----------|---------|-------------|
 | `server.port` | `8080` | Port the app runs on |
 | `app.upload-dir` | `./uploads` | Where uploaded poster images are stored |
+| `app.backup-dir` | `./backups` | Where copies of the database are kept |
 | `tmdb.api.key` | *(empty)* | Turns on search in Movies & Series |
 
 ### TMDB key (Movies & Series search)
@@ -176,13 +188,14 @@ src/
 │   │   ├── dto/              # Request/Response DTOs
 │   │   ├── mapper/           # Entity ↔ DTO conversion
 │   │   ├── config/           # Serving uploaded images
-│   │   └── init/             # Startup tasks and database upgrade
+│   │   └── init/             # Safe start, backups, database upgrade
 │   └── resources/
 │       ├── application.properties
 │       └── static/           # Frontend (index.html, app.js, lang.js, tabs.js, posters.js, style.css, genres.json)
 └── test/
     └── java/com/animetracker/
         ├── controller/       # MockMvc tests
+        ├── init/             # Backup and recovery tests with real H2 files
         └── service/          # Mockito unit tests
 ```
 

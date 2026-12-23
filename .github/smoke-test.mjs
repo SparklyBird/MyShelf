@@ -2,7 +2,7 @@
 // Everything happens in a temporary folder, so a real database is never touched.
 // Usage (after "mvn package"): node .github/smoke-test.mjs
 import { spawn } from 'node:child_process';
-import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import assert from 'node:assert/strict';
@@ -14,11 +14,15 @@ assert.ok(jar, 'No jar in target. Run "mvn package" first');
 
 let app, log = '';
 
-async function start() {
-  app = spawn('java', ['-jar', resolve('target', jar), `--server.port=${PORT}`], { cwd: work });
+function launch(...options) {
+  app = spawn('java', ['-jar', resolve('target', jar), `--server.port=${PORT}`, ...options], { cwd: work });
   app.closed = new Promise(done => app.once('exit', done));
   app.stdout.on('data', d => { log += d; });
   app.stderr.on('data', d => { log += d; });
+}
+
+async function start(...options) {
+  launch(...options);
   for (let i = 0; i < 90; i++) {
     if (app.exitCode !== null) throw new Error(`The app stopped with code ${app.exitCode}`);
     try { if ((await fetch(`${BASE}/api/anime/counts`)).ok) return; } catch { /* not up yet */ }
@@ -31,6 +35,14 @@ async function exit() {
   await call('POST', '/api/system/shutdown');
   const code = await Promise.race([app.closed, new Promise(r => setTimeout(r, 30000, 'timeout'))]);
   assert.equal(code, 0, `Exit button: expected code 0, got ${code}`);
+}
+
+// The app must stop by itself. Returns the reason it left for the user.
+async function refuses(...options) {
+  launch(...options);
+  const code = await Promise.race([app.closed, new Promise(r => setTimeout(r, 90000, 'timeout'))]);
+  assert.equal(code, 1, `The app should have refused to start, got ${code}`);
+  return readFileSync(join(work, 'backups', 'problem.txt'), 'utf8');
 }
 
 async function call(method, path, body) {
@@ -129,6 +141,19 @@ try {
   await step('keeps the database in its own folder', async () => assert.ok(existsSync(join(work, 'data', 'animedb.mv.db'))));
   await step('starts again with everything still there', async () => { await start(); await checkSaved(); await checkTabs(); });
   await step('exits cleanly again', exit);
+  const database = join(work, 'data', 'animedb.mv.db');
+  const backups = () => readdirSync(join(work, 'backups')).filter(f => f.startsWith('backup_'));
+  await step('made a backup', async () => assert.ok(backups().some(f => f.endsWith('_7-titles.mv.db')), `No backup with 7 titles in ${backups()}`));
+  await step('stops when the database is gone', async () => {
+    rmSync(database);
+    assert.match(await refuses(), /^RESTORE ACCEPT CLOSE\n[^]*Last time it had 7 titles/);
+    assert.ok(!existsSync(database), 'an empty database was created');
+  });
+  await step('restores the newest backup', async () => { await start('--app.recovery=restore'); await checkSaved(); await checkTabs(); await exit(); });
+  await step('stops when starting empties the database', async () => {
+    assert.match(await refuses('--spring.jpa.hibernate.ddl-auto=create'), /^CLOSE\n[^]*7 before, 0 after[^]*back as it was, with 7 titles/);
+  });
+  await step('has every title after that', async () => { await start(); await checkSaved(); await checkTabs(); await exit(); });
   console.log(`\nAll good on ${process.platform}`);
 } catch (e) {
   console.error(`\nFAILED: ${e.message}\n\n--- app log ---\n${log.slice(-6000)}`);
