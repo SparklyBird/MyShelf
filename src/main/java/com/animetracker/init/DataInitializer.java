@@ -21,6 +21,6 @@ public class DataInitializer implements CommandLineRunner {
     public void run(String... args) throws Exception {
         Files.createDirectories(Paths.get(uploadDir));
         log.info("Upload directory ready: {}", Paths.get(uploadDir).toAbsolutePath());
-        log.info("Anime Tracker started — open http://localhost:8080");
+        log.info("MyShelf started — open http://localhost:8080");
     }
 }

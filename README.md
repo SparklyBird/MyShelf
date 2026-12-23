@@ -1,6 +1,6 @@
-# 🎌 Anime Tracker
+# 📚 MyShelf
 
-[![CI](https://github.com/SparklyBird/Anime-Tracker/actions/workflows/ci.yml/badge.svg)](https://github.com/SparklyBird/Anime-Tracker/actions/workflows/ci.yml)
+[![CI](https://github.com/SparklyBird/MyShelf/actions/workflows/ci.yml/badge.svg)](https://github.com/SparklyBird/MyShelf/actions/workflows/ci.yml)
 
 A personal tracker for **anime**, **manga / manhwa / manhua**, and **movies & series**, built with **Spring Boot** + **vanilla JS**.  
 Track what you're watching or reading, finished, dropped, or plan to start — with posters, descriptions, genres, and episode or chapter counts pulled automatically.
@@ -83,8 +83,8 @@ Click the logo to switch. Each tracker has its own lists, counts, and accent col
 
 ```bash
 # 1. Clone the repo
-git clone https://github.com/SparklyBird/Anime-Tracker.git
-cd Anime-Tracker
+git clone https://github.com/SparklyBird/MyShelf.git
+cd MyShelf
 
 # 2. Build
 mvn clean package -DskipTests
