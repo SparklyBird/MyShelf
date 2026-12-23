@@ -1,21 +1,19 @@
 package com.animetracker.model;
 
-public enum AnimeStatus {
-    WATCHING("Watching"),
-    WILL_WATCH("Plan to Watch"),
-    WATCHED("Watched"),
-    FAVORITE("Favorites"),
-    DROPPED("Dropped"),
+/**
+ * Codes of the built-in tabs, as stored in the status column. Tabs added by the user get
+ * codes like TAB_1. Names, colors and order live in {@link TrackerTab}.
+ */
+public final class AnimeStatus {
+
+    public static final String WATCHING = "WATCHING";
+    public static final String WILL_WATCH = "WILL_WATCH";
+    public static final String WATCHED = "WATCHED";
+    /** Holds copies: a favorite also stays in its own tab. */
+    public static final String FAVORITE = "FAVORITE";
+    public static final String DROPPED = "DROPPED";
     /** Reading only: cancelled by the author or publisher, no continuation. */
-    AXED("Axed");
+    public static final String AXED = "AXED";
 
-    private final String displayName;
-
-    AnimeStatus(String displayName) {
-        this.displayName = displayName;
-    }
-
-    public String getDisplayName() {
-        return displayName;
-    }
+    private AnimeStatus() {}
 }

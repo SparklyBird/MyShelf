@@ -3,22 +3,13 @@
    UPDATED WITH: Favorite toggle, Rating sync, Grouped search
    ============================================================ */
 
-const STATUS_CFG = {
-  WATCHING:  { label:'Watching',        color:'#00B4D8' },
-  WILL_WATCH:{ label:'Will Watch', color:'#F77F00' },
-  WATCHED:   { label:'Finished',   color:'#4CAF50' },
-  FAVORITE:  { label:'Favorite',       color:'#FFD60A' },
-  DROPPED:   { label:'Dropped',       color:'#EF233C' },
-  AXED:      { label:'Axed',          color:'#94A3B8' },
-};
-
 const CATEGORY_CFG = {
-  ANIME:   { icon:'🎌', title:'Anime Tracker', noun:'anime', add:'Add Anime', watching:'Watching', will:'Will Watch',
+  ANIME:   { icon:'🎌', title:'Anime Tracker', noun:'anime', add:'Add Anime',
              unit:'ep.', total:'Episodes total', done:'Watched ep.', original:'Japanese Name' },
-  READING: { icon:'📖', title:'Reading Tracker', noun:'titles', add:'Add Title', watching:'Reading', will:'Will Read',
+  READING: { icon:'📖', title:'Reading Tracker', noun:'titles', add:'Add Title',
              unit:'ch.', total:'Chapters total', done:'Read ch.', original:'Original Name',
              kinds:{ MANGA:'Manga', MANHWA:'Manhwa', MANHUA:'Manhua' } },
-  SCREEN:  { icon:'🎬', title:'Movies & Series Tracker', noun:'titles', add:'Add Title', watching:'Watching', will:'Will Watch',
+  SCREEN:  { icon:'🎬', title:'Movies & Series Tracker', noun:'titles', add:'Add Title',
              unit:'ep.', total:'Episodes total', done:'Watched ep.', original:'Original Name',
              kinds:{ MOVIE:'Movie', SERIES:'Series' } },
 };
@@ -95,9 +86,6 @@ const isScreen = () => S.category === 'SCREEN';
 const genreList = () => isScreen() ? SCREEN_GENRES : GENRES;
 const has18 = () => !isScreen();   // Movies & Series has no 18+ mark or filter
 const searchLabel = () => isScreen() ? 'Search TMDB' : isReading() ? 'Search' : 'Search MAL';
-// Reading has Axed (cancelled, no continuation) where the other fields have Favorite
-const inCategory = st => st === 'AXED' ? isReading() : st === 'FAVORITE' ? !isReading() : true;
-const assignable = () => ['WATCHING', 'WILL_WATCH', 'WATCHED', 'AXED', 'DROPPED'].filter(inCategory);
 
 // MangaDex refuses covers embedded in other sites, so they are fetched by our own server
 const coverSrc = url => (url || '').replace(/^https:\/\/(uploads\.)?mangadex\.org\/covers\//, '/api/reading/cover/');
@@ -116,9 +104,9 @@ const PAGE_SIZE = 50;
 
 // ─── INIT ─────────────────────────────────────────────────
 document.addEventListener('DOMContentLoaded', async () => {
-  await Promise.all([loadGenreNames(), chooseFirstLanguages()]);
+  await Promise.all([loadTabs(), loadGenreNames(), chooseFirstLanguages()]);
+  S.status = tabs()[0].code;
   buildInteractiveStars();
-  setupTabs();
   setupSearch();
   setupSort();
   document.getElementById('addBtn').addEventListener('click', openAddModal);
@@ -158,19 +146,11 @@ function toggleCatMenu() { document.getElementById('catMenu').classList.toggle('
 function applyCategory() {
   const c = cfg();
   document.documentElement.dataset.category = S.category;
-  STATUS_CFG.WATCHING.label = c.watching;
-  STATUS_CFG.WILL_WATCH.label = c.will;
   document.title = c.title;
   document.getElementById('logoBtn').textContent = `${c.icon} ${c.title}`;
   document.getElementById('addBtn').textContent = `＋ ${c.add}`;
   document.getElementById('searchInput').placeholder = `Search ${c.noun}...`;
-  document.querySelectorAll('.tab').forEach(tab => {
-    const label = [...tab.childNodes].find(n => n.nodeType === 3 && n.textContent.trim());
-    label.textContent = ` ${STATUS_CFG[tab.dataset.status].label} `;
-  });
-  document.querySelectorAll('.tab').forEach(tab => tab.classList.toggle('hidden', !inCategory(tab.dataset.status)));
-  ['fStatus','detailMoveSelect','bulkStatus'].forEach(id => document.getElementById(id)
-    .replaceChildren(...assignable().map(st => new Option(STATUS_CFG[st].label, st))));
+  renderTabs();
   document.getElementById('tmdbCredit').classList.toggle('hidden', !isScreen());
   document.getElementById('lblTotal').textContent = c.total;
   document.getElementById('lblDone').textContent = c.done;
@@ -197,7 +177,7 @@ function switchCategory(category) {
   savePref('category', category);
   applyCategory();
   loadCounts();
-  switchTab(inCategory(S.status) ? S.status : 'WATCHING');
+  switchTab(inCategory(S.status) ? S.status : tabs()[0].code);
 }
 
 function updateAdultToggle() {
@@ -237,11 +217,6 @@ function updateAdultButton(anime) {
 }
 
 // ─── TABS ─────────────────────────────────────────────────
-function setupTabs() {
-  document.querySelectorAll('.tab').forEach(btn =>
-    btn.addEventListener('click', () => switchTab(btn.dataset.status)));
-}
-
 function switchTab(status) {
   document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
   document.querySelector(`.tab[data-status="${status}"]`)?.classList.add('active');
@@ -257,9 +232,10 @@ async function loadCounts() {
   try {
     const c = await api('GET', '/api/anime/counts');
     if (category !== S.category) return;
+    if (Object.keys(c).some(code => !tabs().some(t => t.code === code))) { await loadTabs(); renderTabs(); }   // changed elsewhere
     Object.keys(c).forEach(status => {
-      // a section from another field stays reachable while it still holds entries
-      document.querySelector(`.tab[data-status="${status}"]`)?.classList.toggle('hidden', !inCategory(status) && !c[status]);
+      // a leftover tab goes away with its last title
+      document.querySelector(`.tab[data-status="${status}"]`)?.classList.toggle('hidden', !!tabOf(status).leftover && !c[status]);
       const el = document.querySelector(`.tab-count[data-status="${status}"]`);
       if (el) el.textContent = c[status];
     });
@@ -535,7 +511,7 @@ async function searchModeGrouped(q) {
     
     // Group by status (excluding FAVORITE from grouping)
     const grouped = {};
-    const statuses = ['WATCHED', 'WATCHING', 'WILL_WATCH', 'AXED', 'DROPPED'];
+    const statuses = tabs().map(t => t.code).filter(code => code !== 'FAVORITE');
     statuses.forEach(st => { grouped[st] = []; });
     
     visible(allResults).forEach(anime => {
@@ -562,8 +538,9 @@ async function searchModeGrouped(q) {
     nonEmptyGroups.forEach((status, idx) => {
       // Add separator with status label and color
       const separator = document.createElement('div');
+      const { name, color } = tabOf(status);
       separator.className = `search-group-separator status-${status}`;
-      separator.innerHTML = `<h3>${STATUS_CFG[status].label}</h3><hr>`;
+      separator.innerHTML = `<h3 style="color:${color};background:${color}1A;border-left:3px solid ${color}">${esc(name)}</h3><hr>`;
       frag.appendChild(separator);
       
       // Add anime items for this group
@@ -661,7 +638,7 @@ function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
 // Favorites are added ONLY via the "Add to Favorites" button in the detail modal,
 // so FAVORITE is never a selectable option in the add / edit / move / paste dropdowns.
 function assignableStatus(status) {
-  return assignable().includes(status) ? status : 'WATCHING';
+  return assignable().includes(status) ? status : assignable()[0];
 }
 
 // A favorite entry keeps its status when edited: show it locked instead of selectable.
@@ -669,7 +646,7 @@ function setEditStatus(status) {
   const sel = document.getElementById('fStatus');
   sel.querySelector('option[value="FAVORITE"]')?.remove();
   if (status === 'FAVORITE' && inCategory('FAVORITE')) {
-    sel.add(new Option('Favorite', 'FAVORITE'));
+    sel.add(new Option(tabOf('FAVORITE').name, 'FAVORITE'));
     sel.value = 'FAVORITE';
     sel.disabled = true;
   } else {
@@ -734,7 +711,7 @@ async function saveAnime() {
         a.russianName.toLowerCase() === name.toLowerCase() && a.status !== 'FAVORITE');
 
       if (relevant.length > 0) {
-        const sec = STATUS_CFG[relevant[0].status]?.label || relevant[0].status;
+        const sec = tabOf(relevant[0].status).name;
         const dupe = document.getElementById('dupeWarning');
         const dupeText = document.getElementById('dupeWarningText');
         dupeText.textContent = `"${name}" already exists in section "${sec}". Save anyways?`;
@@ -1594,7 +1571,10 @@ async function importList(event) {
     if(!res.ok) throw new Error(`HTTP ${res.status}`);
     const r=await res.json();
     event.target.value='';
-    showToast(`Imported ${r.imported}${r.skipped ? `, skipped ${r.skipped} duplicate${r.skipped===1?'':'s'}` : ''}`,'success');
+    const added = r.newTabs?.length ? `. New tabs: ${r.newTabs.join(', ')}` : '';
+    showToast(`Imported ${r.imported}${r.skipped ? `, skipped ${r.skipped} duplicate${r.skipped===1?'':'s'}` : ''}${added}`,'success');
+    await loadTabs();   // a backup can bring its own tabs
+    renderTabs();
     await Promise.all([loadCounts(), refreshList()]);
   } catch {
     event.target.value='';
@@ -1643,8 +1623,9 @@ async function populateDetail(anime) {
   const img=document.getElementById('detailImg');
   if(anime.imagePath){ img.src=coverSrc(anime.imagePath); img.style.display=''; } else { img.src=''; img.style.display='none'; }
   const badge=document.getElementById('detailStatusBadge');
-  badge.textContent=STATUS_CFG[anime.status]?.label||anime.status;
-  badge.className=`status-badge badge-${anime.status}`;
+  const { name: tabName, color: tabColor } = tabOf(anime.status);
+  badge.textContent=tabName;
+  badge.style.cssText=`color:${tabColor};background:${tabColor}26`;
   const yr=document.getElementById('detailYear');
   yr.textContent=anime.year?String(anime.year):''; yr.style.display=anime.year?'':'none';
   const ep=document.getElementById('detailEpisodes');
@@ -1786,11 +1767,11 @@ async function updateFavoriteButton(anime) {
     );
     
     if (favoriteEntry) {
-      favBtn.innerHTML = '<span style="color:var(--star);">★</span> Remove Favorite';
+      favBtn.innerHTML = `<span style="color:var(--star);">★</span> ${favoritesRenamed() ? `Remove from ${esc(favoritesName())}` : 'Remove Favorite'}`;
       favBtn.className = 'btn-accent';
       favBtn.onclick = () => removeFavorite(anime, favoriteEntry.id);
     } else {
-      favBtn.textContent = '☆ Add to Favorites';
+      favBtn.textContent = `☆ Add to ${favoritesName()}`;
       favBtn.className = 'btn-accent';
       favBtn.onclick = () => addToFavorites(anime);
     }
@@ -1810,7 +1791,7 @@ async function addToFavorites(anime) {
     };
     
     await api('POST', '/api/anime', body);
-    showToast('Added to Favorites!', 'success');
+    showToast(`Added to ${favoritesName()}!`, 'success');
     
     // Reload the button state
     const currentAnime = await api('GET', `/api/anime/${S.detailId}`);
@@ -1827,14 +1808,14 @@ async function removeFavorite(anime, favoriteId) {
     <div style="text-align:center;padding:1rem 0 0.5rem 0;">
       <div style="font-size:2.5rem;margin-bottom:1rem;color:var(--star);">★</div>
       <div style="font-size:1.1rem;font-weight:600;margin-bottom:0.8rem;">
-        Remove from Favorites?
+        Remove from ${esc(favoritesName())}?
       </div>
       <div style="color:var(--text);font-size:0.95rem;margin-bottom:0.5rem;">
         <strong>"${anime.russianName}"</strong>
       </div>
       <div style="color:var(--muted);font-size:0.85rem;line-height:1.5;max-width:320px;margin:0 auto;">
-        This will only remove it from Favorites.<br>
-        It will still exist in ${STATUS_CFG[anime.status].label}.
+        This will only remove it from ${esc(favoritesName())}.<br>
+        It will still exist in ${esc(tabOf(anime.status).name)}.
       </div>
     </div>
   `;
@@ -1848,7 +1829,7 @@ async function removeFavorite(anime, favoriteId) {
       const res = await fetch(`/api/anime/${favoriteId}`, { method: 'DELETE' });
       if (!res.ok) throw new Error('Delete failed');
       
-      showToast('Removed from Favorites!', 'success');
+      showToast(`Removed from ${favoritesName()}!`, 'success');
       
       // Reload the button state
       const currentAnime = await api('GET', `/api/anime/${S.detailId}`);
@@ -1873,7 +1854,7 @@ async function applyMove() {
   try {
     const anime=await api('GET',`/api/anime/${S.detailId}`);
     await api('PUT',`/api/anime/${S.detailId}`,{...buildBody(anime),status:newStatus});
-    showToast(`Moved to ${STATUS_CFG[newStatus].label}!`,'success');
+    showToast(`Moved to ${tabOf(newStatus).name}!`,'success');
     closeModal('detailModal');
     await Promise.all([loadCounts(), refreshList()]);
   } catch { showError('Move failed'); }
@@ -2278,7 +2259,7 @@ function confirmDelete(id, name, status) {
         } catch {}
       }
 
-      showToast(alsoRemovedFavorite ? 'Deleted (also removed from Favorites)!' : 'Deleted!', 'success');
+      showToast(alsoRemovedFavorite ? `Deleted (also removed from ${favoritesName()})!` : 'Deleted!', 'success');
       closeModal('confirmDialog'); closeModal('detailModal');
       await Promise.all([loadCounts(), refreshList()]);
     } catch { showError('Delete failed'); }

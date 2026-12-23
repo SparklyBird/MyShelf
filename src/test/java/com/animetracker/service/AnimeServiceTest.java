@@ -7,6 +7,7 @@ import com.animetracker.model.Anime;
 import com.animetracker.model.AnimeStatus;
 import com.animetracker.model.Category;
 import com.animetracker.repository.AnimeRepository;
+import com.animetracker.repository.TrackerTabRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -37,6 +38,7 @@ class AnimeServiceTest {
 
     @Mock AnimeRepository animeRepository;
     @Mock AnimeMapper animeMapper;
+    @Mock TrackerTabRepository tabRepository;   // no rows: every tracker has its default tabs
 
     AnimeService animeService;
 
@@ -49,7 +51,7 @@ class AnimeServiceTest {
     @BeforeEach
     void setUp() {
         animeService = new AnimeService(animeRepository, animeMapper,
-                new ObjectMapper().findAndRegisterModules());
+                new ObjectMapper().findAndRegisterModules(), new TabService(tabRepository, animeRepository));
     }
 
     // ─── existing behaviour ───────────────────────────────
@@ -291,9 +293,9 @@ class AnimeServiceTest {
 
     // ─── helpers ──────────────────────────────────────────
 
-    /** exportAll walks all five sections; only one of them should return anything. */
-    private void stubAllSectionsEmptyExcept(AnimeStatus status, Anime entity) {
-        when(animeRepository.findByCategoryAndStatusOrderByIdDesc(eq(Category.ANIME), any(AnimeStatus.class))).thenReturn(List.of());
+    /** exportAll walks all tabs; only one of them should return anything. */
+    private void stubAllSectionsEmptyExcept(String status, Anime entity) {
+        when(animeRepository.findByCategoryAndStatusOrderByIdDesc(eq(Category.ANIME), anyString())).thenReturn(List.of());
         when(animeRepository.findByCategoryAndStatusOrderByIdDesc(Category.ANIME, status)).thenReturn(List.of(entity));
     }
 

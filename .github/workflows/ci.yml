@@ -19,9 +19,9 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest]
         java: ["17", "21"]
-        # GitHub has few Mac machines, so one Mac job waits less than two.
+        # One Mac job is enough. macos-latest (arm64) kept running out of machines, Intel ones are separate.
         include:
-          - os: macos-latest
+          - os: macos-15-intel
             java: "21"
     steps:
       - uses: actions/checkout@v6
@@ -38,6 +38,7 @@ jobs:
       - name: Check JavaScript syntax
         run: |
           node --check src/main/resources/static/js/lang.js
+          node --check src/main/resources/static/js/tabs.js
           node --check src/main/resources/static/js/app.js
           node --check src/main/resources/static/js/posters.js
       # Starts the built app on this OS, uses it over HTTP, restarts it and checks nothing got lost.

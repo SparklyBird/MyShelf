@@ -2,7 +2,6 @@ package com.animetracker.controller;
 
 import com.animetracker.dto.AnimeRequest;
 import com.animetracker.dto.AnimeResponse;
-import com.animetracker.model.AnimeStatus;
 import com.animetracker.model.Category;
 import com.animetracker.service.AnimeService;
 import lombok.RequiredArgsConstructor;
@@ -12,6 +11,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -38,7 +38,7 @@ public class AnimeController {
 
     @GetMapping
     public ResponseEntity<Map<String, Object>> getByStatus(
-            @RequestParam AnimeStatus status,
+            @RequestParam String status,
             @RequestParam(defaultValue = "ANIME") Category category,
             @RequestParam(defaultValue = "false") boolean hideAdult,
             @RequestParam(required = false) String kind,
@@ -52,7 +52,7 @@ public class AnimeController {
     @GetMapping("/search")
     public ResponseEntity<List<AnimeResponse>> search(
             @RequestParam String q,
-            @RequestParam(required = false) AnimeStatus status,
+            @RequestParam(required = false) String status,
             @RequestParam(defaultValue = "ANIME") Category category) {
         log.info("GET /api/anime/search q={} status={}", q, status);
         return ResponseEntity.ok(animeService.searchAnime(category, q, status));
@@ -176,5 +176,11 @@ public class AnimeController {
             @RequestParam("file") MultipartFile file) throws IOException {
         log.info("POST /api/anime/{}/image - {}", id, file.getOriginalFilename());
         return ResponseEntity.ok(animeService.uploadImage(id, file));
+    }
+
+    @ExceptionHandler(IllegalArgumentException.class)
+    public ResponseEntity<Map<String, String>> rejected(IllegalArgumentException e) {
+        log.warn("Rejected: {}", e.getMessage());
+        return ResponseEntity.badRequest().body(Map.of("error", String.valueOf(e.getMessage())));
     }
 }

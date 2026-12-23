@@ -1,6 +1,5 @@
 package com.animetracker.dto;
 
-import com.animetracker.model.AnimeStatus;
 import com.animetracker.model.Category;
 import lombok.Data;
 
@@ -10,7 +9,7 @@ import java.util.List;
 public class AnimeRequest {
     private String russianName;
     private String japaneseName;
-    private AnimeStatus status;
+    private String status;
     private Double rating;
     private List<String> genres;
     private String description;

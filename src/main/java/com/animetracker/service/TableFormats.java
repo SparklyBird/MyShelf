@@ -1,7 +1,7 @@
 package com.animetracker.service;
 
 import com.animetracker.dto.AnimeResponse;
-import com.animetracker.model.AnimeStatus;
+import com.animetracker.dto.TabDto;
 
 import javax.xml.stream.XMLInputFactory;
 import javax.xml.stream.XMLStreamConstants;
@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.TreeSet;
+import java.util.stream.Collectors;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 import java.util.zip.ZipOutputStream;
@@ -70,7 +71,7 @@ final class TableFormats {
             "episodesWatched", "episodeCount", "genres", "imagePath", "description", "category", "kind", "adult"};
 
     // cellXfs indexes in STYLES
-    private static final int S_DEFAULT = 0, S_HEADER = 1, S_CENTER = 2, S_RATING = 3, S_STATUS_BASE = 4, S_TEXT = S_STATUS_BASE + 6;
+    private static final int S_DEFAULT = 0, S_HEADER = 1, S_CENTER = 2, S_RATING = 3, S_STATUS_BASE = 4;   // one style per tab, then plain text
 
     private static final String XML_DECL = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n";
     private static final String NS_MAIN = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
@@ -102,12 +103,8 @@ final class TableFormats {
             + "<Relationship Id=\"rId2\" Type=\"" + NS_REL + "/styles\" Target=\"styles.xml\"/>"
             + "</Relationships>";
 
-    // fills: 0 none, 1 gray125 (both required by Excel), 2 header, 3..8 statuses
-    private static final String[] STATUS_FILLS = {"FFDDEBF7", "FFEDEDED", "FFE2EFDA", "FFFCE4EC", "FFFADBD8", "FFE2E8F0"};
-
-    private static final String STYLES = buildStyles();
-
-    private static String buildStyles() {
+    // fills: 0 none, 1 gray125 (both required by Excel), 2 header, 3.. one per tab
+    private static String styles(List<TabDto> tabs) {
         StringBuilder s = new StringBuilder(XML_DECL);
         s.append("<styleSheet xmlns=\"").append(NS_MAIN).append("\">");
         s.append("<numFmts count=\"1\"><numFmt numFmtId=\"164\" formatCode=\"0.0\"/></numFmts>");
@@ -115,15 +112,15 @@ final class TableFormats {
          .append("<font><sz val=\"11\"/><name val=\"Calibri\"/></font>")
          .append("<font><b/><sz val=\"11\"/><color rgb=\"FFFFFFFF\"/><name val=\"Calibri\"/></font>")
          .append("</fonts>");
-        s.append("<fills count=\"").append(3 + STATUS_FILLS.length).append("\">")
+        s.append("<fills count=\"").append(3 + tabs.size()).append("\">")
          .append("<fill><patternFill patternType=\"none\"/></fill>")
          .append("<fill><patternFill patternType=\"gray125\"/></fill>")
          .append(solidFill("FF2F3B52"));
-        for (String color : STATUS_FILLS) s.append(solidFill(color));
+        for (TabDto tab : tabs) s.append(solidFill(pale(tab.getColor())));
         s.append("</fills>");
         s.append("<borders count=\"1\"><border><left/><right/><top/><bottom/><diagonal/></border></borders>");
         s.append("<cellStyleXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\"/></cellStyleXfs>");
-        s.append("<cellXfs count=\"").append(S_TEXT + 1).append("\">");
+        s.append("<cellXfs count=\"").append(S_STATUS_BASE + tabs.size() + 1).append("\">");
         s.append("<xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\"/>");                       // 0 default
         s.append("<xf numFmtId=\"0\" fontId=\"1\" fillId=\"2\" borderId=\"0\" xfId=\"0\" applyFont=\"1\" applyFill=\"1\" applyAlignment=\"1\">")
          .append("<alignment horizontal=\"center\" vertical=\"center\"/></xf>");                                     // 1 header
@@ -131,7 +128,7 @@ final class TableFormats {
          .append("<alignment horizontal=\"center\"/></xf>");                                                         // 2 centred
         s.append("<xf numFmtId=\"164\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyNumberFormat=\"1\" applyAlignment=\"1\">")
          .append("<alignment horizontal=\"center\"/></xf>");                                                         // 3 rating
-        for (int i = 0; i < STATUS_FILLS.length; i++) {                                                              // 4.. statuses
+        for (int i = 0; i < tabs.size(); i++) {                                                              // 4.. statuses
             s.append("<xf numFmtId=\"0\" fontId=\"0\" fillId=\"").append(3 + i)
              .append("\" borderId=\"0\" xfId=\"0\" applyFill=\"1\" applyAlignment=\"1\">")
              .append("<alignment horizontal=\"center\"/></xf>");
@@ -144,6 +141,17 @@ final class TableFormats {
         return s.toString();
     }
 
+    /** The color of a tab, light enough to read black text on. */
+    private static String pale(String color) {
+        int rgb = Integer.parseInt(color.substring(1), 16);
+        StringBuilder argb = new StringBuilder("FF");
+        for (int shift = 16; shift >= 0; shift -= 8) {
+            int channel = (rgb >> shift) & 0xFF;
+            argb.append(String.format("%02X", 255 - (255 - channel) / 5));
+        }
+        return argb.toString();
+    }
+
     private static String solidFill(String argb) {
         return "<fill><patternFill patternType=\"solid\"><fgColor rgb=\"" + argb
                 + "\"/><bgColor indexed=\"64\"/></patternFill></fill>";
@@ -151,15 +159,15 @@ final class TableFormats {
 
     // ─── XLSX write ───────────────────────────────────────────
 
-    static byte[] writeXlsx(List<AnimeResponse> all) {
+    static byte[] writeXlsx(List<AnimeResponse> all, List<TabDto> tabs) {
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         try (ZipOutputStream zip = new ZipOutputStream(bytes, StandardCharsets.UTF_8)) {
             put(zip, "[Content_Types].xml", CONTENT_TYPES);
             put(zip, "_rels/.rels", ROOT_RELS);
             put(zip, "xl/workbook.xml", WORKBOOK);
             put(zip, "xl/_rels/workbook.xml.rels", WORKBOOK_RELS);
-            put(zip, "xl/styles.xml", STYLES);
-            put(zip, "xl/worksheets/sheet1.xml", sheet(all));
+            put(zip, "xl/styles.xml", styles(tabs));
+            put(zip, "xl/worksheets/sheet1.xml", sheet(all, tabs));
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
@@ -172,7 +180,9 @@ final class TableFormats {
         zip.closeEntry();
     }
 
-    private static String sheet(List<AnimeResponse> all) {
+    private static String sheet(List<AnimeResponse> all, List<TabDto> tabs) {
+        List<String> codes = tabs.stream().map(TabDto::getCode).collect(Collectors.toList());
+        int plainText = S_STATUS_BASE + tabs.size();
         int lastRow = all.size() + 1;
         StringBuilder s = new StringBuilder(all.size() * 900 + 2048);
         s.append(XML_DECL).append("<worksheet xmlns=\"").append(NS_MAIN).append("\">");
@@ -198,17 +208,16 @@ final class TableFormats {
         for (AnimeResponse a : all) {
             // fixed height keeps every row one line tall, even when a description holds line breaks
             s.append("<row r=\"").append(row).append("\" ht=\"15\" customHeight=\"1\">");
-            text(s, 0, row, a.getRussianName(), S_TEXT);
-            text(s, 1, row, a.getJapaneseName(), S_TEXT);
-            AnimeStatus status = a.getStatus();
-            if (status != null) text(s, 2, row, status.getDisplayName(), S_STATUS_BASE + statusSlot(status));
+            text(s, 0, row, a.getRussianName(), plainText);
+            text(s, 1, row, a.getJapaneseName(), plainText);
+            text(s, 2, row, a.getStatusDisplayName(), S_STATUS_BASE + codes.indexOf(a.getStatus()));
             if (a.getRating() != null && a.getRating() > 0) number(s, 3, row, plain(a.getRating()), S_RATING);
             if (a.getYear() != null) number(s, 4, row, String.valueOf(a.getYear()), S_CENTER);
             if (a.getEpisodesWatched() != null) number(s, 5, row, String.valueOf(a.getEpisodesWatched()), S_CENTER);
             if (a.getEpisodeCount() != null) number(s, 6, row, String.valueOf(a.getEpisodeCount()), S_CENTER);
-            if (a.getGenres() != null && !a.getGenres().isEmpty()) text(s, 7, row, String.join(", ", a.getGenres()), S_TEXT);
-            text(s, 8, row, a.getImagePath(), S_TEXT);
-            text(s, 9, row, a.getDescription() == null ? null : a.getDescription().replace("\r\n", "\n").replace('\r', '\n').strip(), S_TEXT);
+            if (a.getGenres() != null && !a.getGenres().isEmpty()) text(s, 7, row, String.join(", ", a.getGenres()), plainText);
+            text(s, 8, row, a.getImagePath(), plainText);
+            text(s, 9, row, a.getDescription() == null ? null : a.getDescription().replace("\r\n", "\n").replace('\r', '\n').strip(), plainText);
             if (a.getCategory() != null) text(s, 10, row, a.getCategory().name(), S_CENTER);
             text(s, 11, row, a.getKind(), S_CENTER);
             if (Boolean.TRUE.equals(a.getAdult())) text(s, 12, row, "yes", S_CENTER);
@@ -219,17 +228,6 @@ final class TableFormats {
         s.append("<autoFilter ref=\"A1:").append(column(HEADERS.length - 1)).append(lastRow).append("\"/>");
         s.append("</worksheet>");
         return s.toString();
-    }
-
-    private static int statusSlot(AnimeStatus status) {
-        switch (status) {
-            case WATCHING:   return 0;
-            case WILL_WATCH: return 1;
-            case WATCHED:    return 2;
-            case FAVORITE:   return 3;
-            case AXED:       return 5;
-            default:         return 4;
-        }
     }
 
     private static void text(StringBuilder s, int col, int row, String value, int style) {

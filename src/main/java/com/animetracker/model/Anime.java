@@ -38,10 +38,9 @@ public class Anime {
     @Column(length = 500)
     private String japaneseName;
 
-    @Enumerated(EnumType.STRING)
-    @JdbcTypeCode(SqlTypes.VARCHAR)
+    /** Code of the tab: one of {@link AnimeStatus}, or TAB_n for a tab added by the user. */
     @Column(nullable = false, length = 20)
-    private AnimeStatus status;
+    private String status;
 
     private Double rating;
 

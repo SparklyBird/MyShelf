@@ -41,7 +41,6 @@ public class AnimeMapper {
         response.setCategory(anime.getCategory());
         response.setAdult(anime.isAdult());
         response.setKind(anime.getKind());
-        response.setStatusDisplayName(anime.getStatus() != null ? anime.getStatus().getDisplayName() : null);
         response.setRating(anime.getRating());
         response.setGenres(splitGenres(anime.getGenres()));
         response.setImagePath(anime.getImagePath());

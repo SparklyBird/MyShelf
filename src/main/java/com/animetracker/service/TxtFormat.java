@@ -2,16 +2,17 @@ package com.animetracker.service;
 
 import com.animetracker.dto.AnimeRequest;
 import com.animetracker.dto.AnimeResponse;
-import com.animetracker.model.AnimeStatus;
 import com.animetracker.model.Category;
 
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
-import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -83,8 +84,8 @@ final class TxtFormat {
 
     // ─── write ────────────────────────────────────────────────
 
-    static String write(List<AnimeResponse> all, List<AnimeStatus> order, LocalDateTime exportedAt,
-                        Category category) {
+    /** Titles come sorted by tab; each tab becomes a section. */
+    static String write(List<AnimeResponse> all, LocalDateTime exportedAt, Category category) {
         StringBuilder sb = new StringBuilder();
         line(sb, HEAVY);
         line(sb, category == Category.READING ? "# Reading Tracker export"
@@ -93,15 +94,12 @@ final class TxtFormat {
         line(sb, "# Total: " + all.size() + " titles");
         line(sb, HEAVY);
 
-        for (AnimeStatus status : order) {
-            List<AnimeResponse> section = all.stream()
-                    .filter(a -> status.equals(a.getStatus()))
-                    .collect(Collectors.toList());
-            if (section.isEmpty()) continue;
-
+        Map<String, List<AnimeResponse>> sections = all.stream()
+                .collect(Collectors.groupingBy(AnimeResponse::getStatusDisplayName, LinkedHashMap::new, Collectors.toList()));
+        sections.forEach((name, section) -> {
             line(sb, "");
             line(sb, HEAVY);
-            line(sb, "# " + sectionName(status, category) + " (" + section.size() + ")");
+            line(sb, "# " + name + " (" + section.size() + ")");
             line(sb, HEAVY);
             line(sb, "");
 
@@ -110,17 +108,8 @@ final class TxtFormat {
                 entry(sb, section.get(i));
                 line(sb, "");
             }
-        }
+        });
         return sb.toString();
-    }
-
-    private static String sectionName(AnimeStatus status, Category category) {
-        if (category == Category.READING) {
-            if (status == AnimeStatus.WATCHING) return "Reading";
-            if (status == AnimeStatus.WILL_WATCH) return "Will Read";
-            if (status == AnimeStatus.WATCHED) return "Finished";
-        }
-        return status.getDisplayName();
     }
 
     private static void entry(StringBuilder sb, AnimeResponse a) {
@@ -188,9 +177,9 @@ final class TxtFormat {
 
     // ─── parse ────────────────────────────────────────────────
 
-    static List<AnimeRequest> parse(String content, AnimeStatus defaultStatus,
-                                    Function<String, AnimeStatus> statusParser) {
-        Parser parser = new Parser(defaultStatus, statusParser);
+    /** The status of the result is what the file says: a tab name, or null. */
+    static List<AnimeRequest> parse(String content, Predicate<String> isTabName) {
+        Parser parser = new Parser(isTabName);
         for (String raw : content.split("\\R", -1)) {
             parser.accept(raw);
         }
@@ -200,17 +189,16 @@ final class TxtFormat {
 
     private static final class Parser {
         final List<AnimeRequest> out = new ArrayList<>();
-        private final AnimeStatus defaultStatus;
-        private final Function<String, AnimeStatus> statusParser;
+        private final Predicate<String> isTabName;
 
-        private AnimeStatus section;        // set by "# Section" headers
+        private String section;             // set by "# Section" headers
+        private boolean afterRule;          // the previous line was a rule
         private AnimeRequest current;       // entry being built
-        private AnimeStatus currentStatus;  // optional per-entry "Status :" override
+        private String currentStatus;       // optional per-entry "Status :" override
         private List<String> description;   // non-null while inside a Description block
 
-        Parser(AnimeStatus defaultStatus, Function<String, AnimeStatus> statusParser) {
-            this.defaultStatus = defaultStatus;
-            this.statusParser = statusParser;
+        Parser(Predicate<String> isTabName) {
+            this.isTabName = isTabName;
         }
 
         void accept(String raw) {
@@ -230,14 +218,17 @@ final class TxtFormat {
 
         private void topLevel(String trimmed) {
             flush();
-            if (isRule(trimmed)) return;
+            boolean underRule = afterRule;
+            afterRule = isRule(trimmed);
+            if (afterRule) return;
 
             if (trimmed.charAt(0) == '#') {
                 if (trimmed.length() == 1) return;
                 if (Character.isWhitespace(trimmed.charAt(1))) {
-                    String name = COUNT_SUFFIX.matcher(trimmed.substring(1).trim()).replaceFirst("");
-                    AnimeStatus parsed = statusParser.apply(name);
-                    if (parsed != null) section = parsed;
+                    String header = trimmed.substring(1).trim();
+                    String name = COUNT_SUFFIX.matcher(header).replaceFirst("");
+                    // "# Name (12)" under a rule is written only for tabs, so an unknown name is a tab too
+                    if (isTabName.test(name) || (underRule && !name.isEmpty() && !name.equals(header))) section = name;
                     return;   // "# something else" is a comment
                 }
                 // "#Compass 2.0" has no space after '#': that is a title, not a header
@@ -279,8 +270,7 @@ final class TxtFormat {
                     }
                     break;
                 case "status": {
-                    AnimeStatus parsed = statusParser.apply(value);
-                    if (parsed != null) currentStatus = parsed;
+                    if (isTabName.test(value)) currentStatus = value;
                     break;
                 }
                 case "description": {
@@ -315,8 +305,7 @@ final class TxtFormat {
         void flush() {
             if (current == null) return;
             if (description != null) endDescription();
-            current.setStatus(currentStatus != null ? currentStatus
-                    : section != null ? section : defaultStatus);
+            current.setStatus(currentStatus != null ? currentStatus : section);
             out.add(current);
             current = null;
             currentStatus = null;

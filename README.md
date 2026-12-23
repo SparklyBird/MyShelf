@@ -33,7 +33,7 @@ Track what you're watching or reading, finished, dropped, or plan to start — w
 
 Click the logo to switch. Each tracker has its own lists, counts, and accent color.
 
-| Tracker | What it holds | Lists | Info comes from |
+| Tracker | What it holds | Tabs to start with | Info comes from |
 |---------|---------------|-------|-----------------|
 | 🎌 **Anime** | Anime series and movies | Watching, Will Watch, Finished, Favorite, Dropped | MyAnimeList, Shikimori, AniList |
 | 📖 **Reading** | Manga, manhwa, manhua | Reading, Will Read, Finished, Axed, Dropped | AniList, MangaDex |
@@ -51,6 +51,7 @@ Click the logo to switch. Each tracker has its own lists, counts, and accent col
 
 ### Organizing
 
+- **Tabs like in a browser** — drag to reorder, right-click to rename, recolor, or remove, **+** to add your own (up to 20 in each tracker). Removing an added tab asks where its titles should go; the built-in ones can be renamed, but not removed
 - **⭐ Favorite toggle** — add or remove a title from Favorites with one click in the detail modal (Anime, Movies & Series)
 - **🪓 Axed list** — for manga and manhwa that were cancelled and won't continue (Reading)
 - **🔞 18+ mark** — mark a title as 18+ in the detail modal, and hide marked titles with one button (Anime, Reading)
@@ -64,7 +65,7 @@ Click the logo to switch. Each tracker has its own lists, counts, and accent col
 ### Import, export, and the rest
 
 - **Bulk import** — paste a plain text list of titles, or import an existing CSV / JSON / XLSX / TXT backup
-- **Export** — save the current tracker as Excel (XLSX), CSV, JSON, or TXT at any time
+- **Export** — save the current tracker as Excel (XLSX), CSV, JSON, or TXT at any time. Added tabs are part of every export and come back with an import; JSON and CSV also survive renamed built-in tabs
 - **Infinite scroll** — loads pages on demand, no pagination clicks
 - **Remembers your tracker** — after a refresh, reopens the tracker you were in and keeps your Hide 18+ choice
 - **⏻ Exit button** — gracefully shuts down the app from the browser, safely releasing the database file
@@ -168,17 +169,17 @@ To add another language: page texts are in `lang.js`, genre names in `genres.jso
 src/
 ├── main/
 │   ├── java/com/animetracker/
-│   │   ├── controller/       # REST endpoints (Anime, Tenrai, Reading, Screen, System)
+│   │   ├── controller/       # REST endpoints (Anime, Tabs, Tenrai, Reading, Screen, System)
 │   │   ├── service/          # Business logic
 │   │   ├── repository/       # Spring Data JPA
-│   │   ├── model/            # Anime entity, AnimeStatus and Category enums
+│   │   ├── model/            # Titles, tabs, trackers
 │   │   ├── dto/              # Request/Response DTOs
 │   │   ├── mapper/           # Entity ↔ DTO conversion
 │   │   ├── config/           # Serving uploaded images
 │   │   └── init/             # Startup tasks and database upgrade
 │   └── resources/
 │       ├── application.properties
-│       └── static/           # Frontend (index.html, app.js, lang.js, posters.js, style.css, genres.json)
+│       └── static/           # Frontend (index.html, app.js, lang.js, tabs.js, posters.js, style.css, genres.json)
 └── test/
     └── java/com/animetracker/
         ├── controller/       # MockMvc tests

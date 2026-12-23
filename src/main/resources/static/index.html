@@ -4,7 +4,7 @@
   <meta charset="UTF-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title>Anime Tracker</title>
-  <link rel="stylesheet" href="/css/style.css?v=52"/>
+  <link rel="stylesheet" href="/css/style.css?v=54"/>
 </head>
 <body>
 
@@ -35,32 +35,7 @@
 </header>
 
 <!-- TABS -->
-<nav class="tabs-row">
-  <button class="tab active" data-status="WATCHING">
-    <span class="tab-dot" style="background:#00B4D8"></span>
-    Watching <span class="tab-count" data-status="WATCHING">0</span>
-  </button>
-  <button class="tab" data-status="WILL_WATCH">
-    <span class="tab-dot" style="background:#F77F00"></span>
-    Will Watch <span class="tab-count" data-status="WILL_WATCH">0</span>
-  </button>
-  <button class="tab" data-status="WATCHED">
-    <span class="tab-dot" style="background:#4CAF50"></span>
-    Finished <span class="tab-count" data-status="WATCHED">0</span>
-  </button>
-  <button class="tab" data-status="FAVORITE">
-    <span class="tab-dot" style="background:#FFD60A"></span>
-    Favorite <span class="tab-count" data-status="FAVORITE">0</span>
-  </button>
-  <button class="tab hidden" data-status="AXED">
-    <span class="tab-dot" style="background:#94A3B8"></span>
-    Axed <span class="tab-count" data-status="AXED">0</span>
-  </button>
-  <button class="tab" data-status="DROPPED">
-    <span class="tab-dot" style="background:#EF233C"></span>
-    Dropped <span class="tab-count" data-status="DROPPED">0</span>
-  </button>
-</nav>
+<nav class="tabs-row" id="tabsRow"></nav>
 </div>
 
 <!-- TOOLBAR -->
@@ -213,12 +188,7 @@
           <div class="field-row two-col">
             <div>
               <label>Status</label>
-              <select id="fStatus">
-                <option value="WATCHING">Watching</option>
-                <option value="WILL_WATCH">Will Watch</option>
-                <option value="WATCHED">Finished</option>
-                <option value="DROPPED">Dropped</option>
-              </select>
+              <select id="fStatus"></select>
             </div>
             <div>
               <label>Year</label>
@@ -300,12 +270,7 @@
         </div>
         <div class="detail-move" id="detailMoveWrap">
           <label>Move to section</label>
-          <select id="detailMoveSelect">
-            <option value="WATCHING">Watching</option>
-            <option value="WILL_WATCH">Will Watch</option>
-            <option value="WATCHED">Finished</option>
-            <option value="DROPPED">Dropped</option>
-          </select>
+          <select id="detailMoveSelect"></select>
           <button class="btn-accent full-width" onclick="applyMove()">↑ Move</button>
         </div>
         <!-- ═══ FAVORITE TOGGLE BUTTON ═══ -->
@@ -341,12 +306,7 @@
     </div>
     <div class="field-row">
       <label>Add to section</label>
-      <select id="bulkStatus">
-        <option value="WATCHING">Watching</option>
-        <option value="WILL_WATCH">Will Watch</option>
-        <option value="WATCHED">Finished</option>
-        <option value="DROPPED">Dropped</option>
-      </select>
+      <select id="bulkStatus"></select>
     </div>
     <div class="field-row" style="margin-top:.9rem;">
       <label>One title per line <small>(duplicates are skipped automatically)</small></label>
@@ -409,7 +369,8 @@
 <div id="toast" class="toast hidden"></div>
 
 <script src="/js/lang.js?v=2"></script>
-<script src="/js/app.js?v=62"></script>
+<script src="/js/tabs.js?v=2"></script>
+<script src="/js/app.js?v=64"></script>
 <script src="/js/posters.js?v=3"></script>
 </body>
 </html>

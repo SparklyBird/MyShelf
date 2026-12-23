@@ -62,6 +62,14 @@ async function checkSaved() {
   }
 }
 
+async function checkTabs() {
+  const tabs = (await json('GET', '/api/tabs')).ANIME;
+  assert.deepEqual(tabs.map(t => t.name), ['On hold', 'Сейчас', 'Will Watch', 'Finished', 'Favorite', 'Dropped']);
+  assert.equal(tabs[1].color, '#FF00AA');
+  const page = await json('GET', `/api/anime?category=ANIME&status=${tabs[0].code}`);
+  assert.deepEqual(page.content.map(a => a.russianName), ['Пауза'], 'the added tab lost its title');
+}
+
 try {
   await step('starts with an empty database', start);
   await step('serves the page and its files', async () => {
@@ -97,9 +105,29 @@ try {
     const page = await json('GET', '/api/anime?category=SCREEN&status=DROPPED');
     assert.deepEqual(page.content[0].genres, ['Боевик', 'Криминал'], 'translated genres were not recognized');
   });
+  await step('renames, recolors and adds tabs', async () => {
+    const tabs = (await json('GET', '/api/tabs')).ANIME;
+    Object.assign(tabs[0], { name: 'Сейчас', color: '#ff00aa' });
+    const saved = await json('PUT', '/api/tabs?category=ANIME', { tabs: [{ name: 'On hold', color: '#A78BFA' }, ...tabs], removed: {} });
+    await json('POST', '/api/anime', { category: 'ANIME', status: saved[0].code, russianName: 'Пауза' });
+    await checkTabs();
+    const text = await (await call('GET', '/api/anime/export/txt?category=ANIME')).text();
+    assert.ok(text.includes('# On hold (1)'), 'the text export has no section for the added tab');
+    const refused = await fetch(`${BASE}/api/tabs?category=ANIME`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: '{"tabs":[]}' });
+    assert.equal(refused.status, 400, 'tabs with titles must not vanish');
+  });
+  await step('removes an added tab without losing titles', async () => {
+    const tabs = (await json('GET', '/api/tabs')).READING;
+    const saved = await json('PUT', '/api/tabs?category=READING', { tabs: [...tabs, { name: 'Later', color: '#34D399' }] });
+    const code = saved.at(-1).code;
+    await json('POST', '/api/anime', { category: 'READING', status: code, russianName: 'Moved' });
+    await json('PUT', '/api/tabs?category=READING', { tabs, removed: { [code]: 'DROPPED' } });
+    const page = await json('GET', '/api/anime?category=READING&status=DROPPED');
+    assert.deepEqual(page.content.map(a => a.russianName), ['Moved']);
+  });
   await step('exits cleanly', exit);
   await step('keeps the database in its own folder', async () => assert.ok(existsSync(join(work, 'data', 'animedb.mv.db'))));
-  await step('starts again with everything still there', async () => { await start(); await checkSaved(); });
+  await step('starts again with everything still there', async () => { await start(); await checkSaved(); await checkTabs(); });
   await step('exits cleanly again', exit);
   console.log(`\nAll good on ${process.platform}`);
 } catch (e) {
