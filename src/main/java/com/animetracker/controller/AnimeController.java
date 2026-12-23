@@ -84,7 +84,8 @@ public class AnimeController {
 
     @GetMapping("/export/{format}")
     public ResponseEntity<byte[]> export(@PathVariable String format,
-            @RequestParam(defaultValue = "ANIME") Category category) {
+            @RequestParam(defaultValue = "ANIME") Category category,
+            @RequestParam(defaultValue = "ru") String genres) {
         String base = (category == Category.SCREEN ? "movies-series" : category.name().toLowerCase()) + "-tracker.";
         log.info("GET /api/anime/export/{}", format);
 
@@ -93,11 +94,11 @@ public class AnimeController {
                     .contentType(MediaType.parseMediaType(
                             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
                     .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + base + "xlsx\"")
-                    .body(animeService.exportXlsx(category));
+                    .body(animeService.exportXlsx(category, genres));
         }
         String body;
         try {
-            body = animeService.exportAll(format, category);
+            body = animeService.exportAll(format, category, genres);
         } catch (IllegalArgumentException e) {
             log.warn("Rejected export request: {}", e.getMessage());
             return ResponseEntity.badRequest().build();

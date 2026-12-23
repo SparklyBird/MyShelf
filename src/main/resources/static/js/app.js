@@ -14,15 +14,12 @@ const STATUS_CFG = {
 
 const CATEGORY_CFG = {
   ANIME:   { icon:'🎌', title:'Anime Tracker', noun:'anime', add:'Add Anime', watching:'Watching', will:'Will Watch',
-             unit:'ep.', total:'Episodes total', done:'Watched ep.', original:'Japanese Name',
-             name:'Russian Name', namePh:'Название на русском…', bulkPh:'Наруто\nБлич\nВан-Пис' },
+             unit:'ep.', total:'Episodes total', done:'Watched ep.', original:'Japanese Name' },
   READING: { icon:'📖', title:'Reading Tracker', noun:'titles', add:'Add Title', watching:'Reading', will:'Will Read',
              unit:'ch.', total:'Chapters total', done:'Read ch.', original:'Original Name',
-             name:'English Name', namePh:'Title in English…', bulkPh:'Solo Leveling\nTower of God\nChainsaw Man',
              kinds:{ MANGA:'Manga', MANHWA:'Manhwa', MANHUA:'Manhua' } },
   SCREEN:  { icon:'🎬', title:'Movies & Series Tracker', noun:'titles', add:'Add Title', watching:'Watching', will:'Will Watch',
              unit:'ep.', total:'Episodes total', done:'Watched ep.', original:'Original Name',
-             name:'Russian Name', namePh:'Название на русском…', bulkPh:'Начало\nИнтерстеллар\nВо все тяжкие',
              kinds:{ MOVIE:'Movie', SERIES:'Series' } },
 };
 
@@ -92,8 +89,6 @@ const GENRE_MAP = {
   'Girls Love':'Юри','Boys Love':'Яой',Yuri:'Юри',Yaoi:'Яой',
 };
 
-function loadPref(key) { try { return localStorage.getItem(key); } catch { return null; } }
-function savePref(key, value) { try { localStorage.setItem(key, value); } catch {} }
 const cfg = () => CATEGORY_CFG[S.category];
 const isReading = () => S.category === 'READING';
 const isScreen = () => S.category === 'SCREEN';
@@ -120,9 +115,8 @@ let S_gen = 0;   // bumped on every reset, so late responses are dropped
 const PAGE_SIZE = 50;
 
 // ─── INIT ─────────────────────────────────────────────────
-document.addEventListener('DOMContentLoaded', () => {
-  buildGenreGrid();
-  buildFilterGenreList();
+document.addEventListener('DOMContentLoaded', async () => {
+  await Promise.all([loadGenreNames(), chooseFirstLanguages()]);
   buildInteractiveStars();
   setupTabs();
   setupSearch();
@@ -138,7 +132,7 @@ document.addEventListener('DOMContentLoaded', () => {
   document.querySelectorAll('.modal-backdrop').forEach(el =>
     el.addEventListener('click', e => { if (e.target === el) closeModal(el.id); }));
   document.addEventListener('keydown', e => {
-    if (e.key === 'Escape') ['confirmDialog','detailModal','editModal','bulkModal'].forEach(closeModal);
+    if (e.key === 'Escape') ['confirmDialog','detailModal','editModal','bulkModal','langModal'].forEach(closeModal);
     if (e.key === 'Enter' && document.activeElement.id === 'tenraiInput') doTenraiSearch();
   });
   // Rating filter buttons
@@ -180,12 +174,7 @@ function applyCategory() {
   document.getElementById('tmdbCredit').classList.toggle('hidden', !isScreen());
   document.getElementById('lblTotal').textContent = c.total;
   document.getElementById('lblDone').textContent = c.done;
-  document.getElementById('lblOriginal').textContent = c.original;
-  document.getElementById('lblRomaji').textContent = S.category === 'ANIME' ? '(romaji)' : '';
-  document.getElementById('lblName').textContent = c.name;
-  document.getElementById('fRussianName').placeholder = c.namePh;
   document.getElementById('fJapaneseName').placeholder = isReading() ? 'e.g. Na Honjaman Level Up' : isScreen() ? 'e.g. Breaking Bad' : 'e.g. Shingeki no Kyojin';
-  document.getElementById('bulkText').placeholder = c.bulkPh;
   const kinds = Object.entries(c.kinds || {});
   document.getElementById('kindSelect').classList.toggle('hidden', !kinds.length);
   document.getElementById('kindRow').classList.toggle('hidden', !kinds.length);
@@ -193,14 +182,11 @@ function applyCategory() {
   document.getElementById('fKind').replaceChildren(new Option('Unknown', ''), ...kinds.map(([v, t]) => new Option(t, v)));
   document.getElementById('adultBtn').classList.toggle('hidden', !has18());
   document.getElementById('detailAdultBtn').classList.toggle('hidden', !has18());
-  buildGenreGrid();
   F.genres.clear();
-  buildFilterGenreList();
-  document.getElementById('genreTriggerLabel').textContent = 'Укажите жанры';
+  applyLanguages();
   const what = isScreen() ? 'movie / series (RU / EN)' : isReading() ? 'manga / manhwa (EN / original)' : 'anime (RU / EN / JP)';
   document.getElementById('tenraiInput').placeholder = `Search ${what}…`;
   document.getElementById('tenraiBtn').textContent = searchLabel();
-  document.querySelector('.filter-section-sub').textContent = `Показывать ${S.category === 'ANIME' ? 'аниме' : 'тайтлы'} с выбранными жанрами`;
   updateAdultToggle();
 }
 
@@ -469,10 +455,10 @@ document.addEventListener('click', e => {
 
 function buildFilterGenreList() {
   const list = document.getElementById('genreDropdownList');
-  list.innerHTML = genreList().map(g => `
+  list.innerHTML = sortedGenres().map(g => `
     <div class="genre-filter-item">
-      <input type="checkbox" id="fg_${g.replace(/\s/g,'_')}" value="${g}" onchange="onFilterGenreChange(this)">
-      <label for="fg_${g.replace(/\s/g,'_')}">${g}</label>
+      <input type="checkbox" id="fg_${g.replace(/\s/g,'_')}" value="${g}" ${F.genres.has(g) ? 'checked' : ''} onchange="onFilterGenreChange(this)">
+      <label for="fg_${g.replace(/\s/g,'_')}">${genreName(g)}</label>
     </div>`).join('');
 }
 
@@ -486,8 +472,7 @@ function toggleGenreDropdown() {
 function onFilterGenreChange(cb) {
   if (cb.checked) F.genres.add(cb.value);
   else F.genres.delete(cb.value);
-  const label = document.getElementById('genreTriggerLabel');
-  label.textContent = F.genres.size ? `Выбрано: ${F.genres.size}` : 'Укажите жанры';
+  document.getElementById('genreTriggerLabel').textContent = genreTriggerText();
 }
 
 function applyFilters() {
@@ -501,7 +486,7 @@ function applyFilters() {
 function resetFilters() {
   F.genres.clear(); F.yearFrom=1960; F.yearTo=2030; F.minRating=0; F.active=false;
   document.querySelectorAll('#genreDropdownList input[type=checkbox]').forEach(cb => cb.checked=false);
-  document.getElementById('genreTriggerLabel').textContent='Укажите жанры';
+  document.getElementById('genreTriggerLabel').textContent = genreTriggerText();
   document.getElementById('filterYearFrom').value=1960;
   document.getElementById('filterYearTo').value=2030;
   document.querySelectorAll('.rating-filter-btn').forEach(b=>b.classList.remove('active'));
@@ -645,7 +630,7 @@ function createItem(anime) {
   el.dataset.title = (anime.russianName || '').toLowerCase();
 
   const stars = starsHtml(anime.rating,'istar');
-  const genresLine = (anime.genres||[]).map(g=>`<span>${esc(g)}</span>`).join('');
+  const genresLine = (anime.genres||[]).map(g=>`<span data-genre="${esc(g)}">${esc(genreName(g))}</span>`).join('');
   const metaParts=[];
   if(stars) metaParts.push(`<span class="item-stars">${stars}</span>`);
   if(anime.year) metaParts.push(`<span>${anime.year}</span>`);
@@ -655,7 +640,7 @@ function createItem(anime) {
     <div class="item-poster poster-spot">${posterHtml(anime)}</div>
     <div class="item-info">
       <div class="item-title">${esc(anime.russianName)}${anime.adult&&has18()?'<span class="badge-adult">18+</span>':''}</div>
-      ${anime.japaneseName?`<div class="item-japanese">${esc(anime.japaneseName)}</div>`:''}
+      ${anime.japaneseName&&!sameText(anime.japaneseName,anime.russianName)?`<div class="item-japanese">${esc(anime.japaneseName)}</div>`:''}
       ${genresLine?`<div class="item-genres-line">${genresLine}</div>`:''}
       ${metaParts.length?`<div class="item-meta-line">${metaParts.join('')}</div>`:''}
       ${anime.description?`<div class="item-synopsis">${esc(anime.description)}</div>`:''}
@@ -738,7 +723,7 @@ function openEditModal(anime) {
 
 async function saveAnime() {
   const name = document.getElementById('fRussianName').value.trim();
-  if (!name) { showError(`${cfg().name} is required`); return; }
+  if (!name) { showError(`${TITLE_FIELD[titleLang()].name} is required`); return; }
 
   // ── Duplicate check ───────────────────────────────────
   if (!S.editingId) {
@@ -902,11 +887,11 @@ function clearImgPreview() {
 
 function buildGenreGrid() {
   const grid=document.getElementById('genreGrid');
-  grid.innerHTML=genreList().map(g=>{
-    const tip=GENRE_TIPS[g]||'';
+  grid.innerHTML=sortedGenres().map(g=>{
+    const tip=genreTip(g);
     return `<div class="genre-item" title="${esc(tip)}">
       <input type="checkbox" id="g_${g.replace(/\s/g,'_')}" class="genre-cb" value="${g}">
-      <label class="genre-label" for="g_${g.replace(/\s/g,'_')}">${g}</label>
+      <label class="genre-label" for="g_${g.replace(/\s/g,'_')}">${genreName(g)}</label>
     </div>`;
   }).join('');
 }
@@ -1041,9 +1026,9 @@ async function doTenraiSearch() {
         }
       } else {
         // Shikimori found nothing — fall back to Google Translate
-        btn.textContent = 'Переводим…';
+        btn.textContent = '↻ Translating…';
         searchTerm = await translateRuToEn(rawQ);
-        if (searchTerm !== rawQ) showToast(`Переведено: «${searchTerm}»`, 'success');
+        if (searchTerm !== rawQ) showToast(`Translated: «${searchTerm}»`, 'success');
       }
 
       btn.textContent = '…';
@@ -1257,7 +1242,13 @@ async function fillFromTenrai(item) {
 
   const russianField = document.getElementById('fRussianName');
 
-  if (S._russianQuery) {
+  if (titleLang() !== 'ru') {
+    if (!russianField.value.trim()) {
+      russianField.value = '…'; russianField.disabled = true;
+      russianField.value = await animeTitle(fullItem, title);
+      russianField.disabled = false;
+    }
+  } else if (S._russianQuery) {
     russianField.value = S._russianQuery;
     russianField.style.border = ''; russianField.title = '';
     S._russianQuery = null;
@@ -1276,16 +1267,13 @@ async function fillFromTenrai(item) {
         const res = await fetch('/api/tenrai/ai-process', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ title, synopsis })
+          body: JSON.stringify({ title })
         });
         const ai = await res.json();
         if (ai.ruTitle && ai.ruTitle !== title && ai.ruTitle.length > 0) {
           russianField.value = ai.ruTitle;
           russianField.style.border = '1px solid #4CAF50';
           setTimeout(() => { russianField.style.border = ''; }, 2000);
-          if (ai.ruSynopsis && ai.ruSynopsis.length > 5) {
-            document.getElementById('fDescription').value = ai.ruSynopsis;
-          }
           aiDone = true;
         }
       } catch {}
@@ -1310,7 +1298,7 @@ async function fillFromTenrai(item) {
   const yearVal = fullItem.year || fullItem.aired?.prop?.from?.year || null;
   if (yearVal) document.getElementById('fYear').value = yearVal;
   if (fullItem.episodes) document.getElementById('fEpisodeCount').value = fullItem.episodes;
-  if (synopsis)          document.getElementById('fDescription').value  = synopsis;
+  if (synopsis)          document.getElementById('fDescription').value  = await describe(synopsis);
   if (imgUrl) { setImgMode('url'); document.getElementById('imgUrl').value = imgUrl; previewUrl(imgUrl); }
   genres.forEach(g => { const cb = document.querySelector(`.genre-cb[value="${g}"]`); if (cb) cb.checked = true; });
 
@@ -1341,6 +1329,7 @@ function fromAniList(m) {
     images: { jpg: { image_url: m.coverImage?.large || '' } },
     synopsis: plainText(m.description), episodes: m.chapters, year: m.startDate?.year,
     genres: m.genres || [], kind: KIND_BY_ORIGIN[m.countryOfOrigin] || '', adult: !!m.isAdult,
+    local: native && COUNTRY_LANG[m.countryOfOrigin] ? { [COUNTRY_LANG[m.countryOfOrigin]]: native } : {},
   };
 }
 
@@ -1364,6 +1353,9 @@ function fromMangaDex(m) {
   const english = names[0] || '';
   return {
     ...bookTitles(english, roman || (english ? '' : main), pick(lang) || ''), key: (roman || main).toLowerCase(), english, names,
+    local: { ru: pick('ru'), zh: pick('zh') || pick('zh-hk'), ja: pick('ja'), ko: pick('ko') },
+    localText: { ru: mangaDexText(a.description?.ru), zh: mangaDexText(a.description?.zh || a.description?.['zh-hk']),
+                 ja: mangaDexText(a.description?.ja), ko: mangaDexText(a.description?.ko) },
     images: { jpg: { image_url: file ? `https://uploads.mangadex.org/covers/${m.id}/${file}.512.jpg` : '' } },
     synopsis: mangaDexText(a.description?.en), episodes: parseInt(a.lastChapter) || null, year: a.year,
     genres: (a.tags || []).filter(t => t.attributes?.group === 'genre').map(t => t.attributes.name?.en),
@@ -1388,6 +1380,11 @@ async function searchReading(query) {
     const match = second.find(d => d.english && d.key === i.key);
     if (match) Object.assign(i, bookTitles(match.english, i.title_english, i.original));
   });
+  // MangaDex knows names and descriptions in more languages
+  first.forEach(i => {
+    const match = second.find(d => d.key === i.key || sameText(d.title_english, i.title_english));
+    if (match) { i.local = { ...match.local, ...i.local }; i.localText = match.localText; }
+  });
   const seen = new Set(first.flatMap(i => [i.key, i.title_english.toLowerCase()]));
   const extra = second.filter(i => !seen.has(i.key) && !seen.has(i.title_english.toLowerCase()));
   // keep room for MangaDex hits: it lists many adult manhwa that AniList lacks
@@ -1398,6 +1395,7 @@ async function searchReading(query) {
     const name = i.names?.find(n => titleKey(n) === wanted);
     if (name) i.title_english = name;
   });
+  items.forEach(i => { i.title_english = i.local?.[titleLang()] || i.title_english; });
   return items;
 }
 
@@ -1415,13 +1413,16 @@ function mapGenres(names) {
   return names.map(n => GENRE_MAP[n] || n).filter(g => genreList().includes(g));
 }
 
+const fillText = item => item.localText?.[textLang()] || describe(item.synopsis, item.synopsisLang);
+
 async function fillFromReading(item) {
   const name = document.getElementById('fRussianName');
   if (!name.value.trim()) name.value = item.title_english;
   document.getElementById('fJapaneseName').value = item.original;
   if (item.year) document.getElementById('fYear').value = item.year;
   if (item.episodes) document.getElementById('fEpisodeCount').value = item.episodes;
-  if (item.synopsis) document.getElementById('fDescription').value = item.synopsis;
+  const text = await fillText(item);
+  if (text) document.getElementById('fDescription').value = text;
   const img = item.images.jpg.image_url;
   if (img) { setImgMode('url'); document.getElementById('imgUrl').value = img; previewUrl(img); }
   mapGenres(item.genres).forEach(g => { const cb = document.querySelector(`.genre-cb[value="${g}"]`); if (cb) cb.checked = true; });
@@ -1442,7 +1443,7 @@ async function quickReadingFill(id, btnEl) {
     const body = buildBody(entry);
     body.japaneseName ||= item.original || null;
     body.imagePath ||= item.images.jpg.image_url || null;
-    body.description ||= item.synopsis || null;
+    body.description ||= await fillText(item) || null;
     body.year ||= item.year || null;
     body.episodeCount ||= item.episodes || null;
     body.kind ||= item.kind || null;
@@ -1477,21 +1478,29 @@ function fromTmdb(m) {
     id: m.id, type: m.media_type, lang: m.original_language, title_english: title,
     original: m.original_title || m.original_name || title, year,
     images: { jpg: { image_url: m.poster_path ? `https://image.tmdb.org/t/p/w500${m.poster_path}` : '' } },
-    synopsis: m.overview || '', episodes: null,
+    synopsis: m.overview || '', synopsisLang: titleLang(), episodes: null,
     genres: [...new Set((m.genre_ids || []).flatMap(id => TMDB_GENRES[id] || []))],
     kind: m.media_type === 'tv' ? 'SERIES' : 'MOVIE',
   };
 }
 
 async function searchScreen(query) {
-  const data = await screenApi(`search?q=${encodeURIComponent(query)}`);
+  const data = await screenApi(`search?lang=${titleLang()}&q=${encodeURIComponent(query)}`);
   return (data.results || []).filter(m => m.media_type === 'movie' || m.media_type === 'tv').slice(0, 8).map(fromTmdb);
 }
 
-// only the details call knows how many episodes a series has
-async function addEpisodes(item) {
-  if (item.kind !== 'SERIES') return item;
-  try { item.episodes = (await screenApi(`details/tv/${item.id}`)).number_of_episodes || null; } catch {}
+// The search does not know episode counts, and describes titles in the title language only
+async function addDetails(item) {
+  const otherLang = textLang() !== titleLang();
+  if (item.kind !== 'SERIES' && !otherLang && item.synopsis) return item;
+  const details = lang => screenApi(`details/${item.type}/${item.id}?lang=${lang}`);
+  try {
+    const own = await details(textLang());
+    item.episodes = own.number_of_episodes || null;
+    if (otherLang || !item.synopsis) { item.synopsis = own.overview || ''; item.synopsisLang = textLang(); }
+    // no description in this language yet: take the English one, it gets translated
+    if (!item.synopsis && textLang() !== 'en') { item.synopsis = (await details('en')).overview || ''; item.synopsisLang = 'en'; }
+  } catch {}
   return item;
 }
 
@@ -1506,7 +1515,7 @@ async function doScreenSearch() {
 }
 
 async function fillFromScreen(item) {
-  await addEpisodes(item);
+  await addDetails(item);
   await fillFromReading(item);   // same form fields
 }
 
@@ -1518,11 +1527,11 @@ async function quickScreenFill(id, btnEl) {
     const found = await searchScreen(entry.japaneseName || entry.russianName);
     const item = found.find(i => !entry.kind || i.kind === entry.kind);
     if (!item) { showToast('No result found', 'error'); return; }
-    await addEpisodes(item);
+    await addDetails(item);
     const body = buildBody(entry);
-    body.japaneseName ||= item.original;
+    body.japaneseName ||= item.original || null;
     body.imagePath ||= item.images.jpg.image_url || null;
-    body.description ||= item.synopsis || null;
+    body.description ||= await fillText(item) || null;
     body.year ||= item.year;
     body.episodeCount ||= item.episodes;
     body.kind ||= item.kind;
@@ -1566,7 +1575,7 @@ function closeExportMenu() {
 async function exportList(format) {
   closeExportMenu();
   try {
-    const res=await fetch(`/api/anime/export/${format}?category=${S.category}`);
+    const res=await fetch(`/api/anime/export/${format}?category=${S.category}&genres=${genreLang()}`);
     if(!res.ok) throw new Error(`HTTP ${res.status}`);   // fetch does not throw on 4xx/5xx
     const blob=await res.blob();
     const url=URL.createObjectURL(blob);
@@ -1630,7 +1639,7 @@ async function openDetailModal(id) {
 
 async function populateDetail(anime) {
   document.getElementById('detailRussian').textContent =anime.russianName||'';
-  document.getElementById('detailJapanese').textContent=anime.japaneseName||'';
+  document.getElementById('detailJapanese').textContent=sameText(anime.japaneseName,anime.russianName)?'':anime.japaneseName||'';
   const img=document.getElementById('detailImg');
   if(anime.imagePath){ img.src=coverSrc(anime.imagePath); img.style.display=''; } else { img.src=''; img.style.display='none'; }
   const badge=document.getElementById('detailStatusBadge');
@@ -1723,7 +1732,7 @@ async function populateDetail(anime) {
   renderDetailStars(currentRating);
   
   document.getElementById('detailSynopsis').textContent=anime.description||'';
-  document.getElementById('detailGenres').innerHTML=(anime.genres||[]).map(g=>`<span class="detail-genre-tag">${esc(g)}</span>`).join('');
+  document.getElementById('detailGenres').innerHTML=(anime.genres||[]).map(g=>`<span class="detail-genre-tag">${esc(genreName(g))}</span>`).join('');
   // Favorite entries can't be moved: they are removed via the Remove Favorite button instead
   const isFavEntry = anime.status === 'FAVORITE' && inCategory('FAVORITE');
   document.getElementById('detailMoveWrap').classList.toggle('hidden', isFavEntry);
@@ -2076,7 +2085,7 @@ async function applyMALUpdate(idx, cardEl) {
     if (genres.length > 0 && (!anime.genres || anime.genres.length === 0)) body.genres = genres;
     if (yearVal && !anime.year) body.year = yearVal;
     if (episodeCount && !anime.episodeCount) body.episodeCount = episodeCount;
-    if (synopsis && !anime.description) body.description = synopsis;
+    if (synopsis && !anime.description) body.description = await describe(synopsis);
 
     await api('PUT', `/api/anime/${S.detailId}`, body);
     showToast('Updated from MAL!', 'success');
@@ -2194,7 +2203,7 @@ async function quickAutoFill(id, btnEl) {
     if (genres.length > 0 && (!anime.genres || anime.genres.length === 0)) body.genres = genres;
     if (yearVal && !anime.year) body.year = yearVal;
     if (episodeCount && !anime.episodeCount) body.episodeCount = episodeCount;
-    if (synopsis && !anime.description) body.description = synopsis;
+    if (synopsis && !anime.description) body.description = await describe(synopsis);
 
     await api('PUT', `/api/anime/${id}`, body);
     

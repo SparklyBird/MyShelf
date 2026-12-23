@@ -68,7 +68,7 @@ try {
     const html = await (await call('GET', '/')).text();
     const files = [...html.matchAll(/(?:src|href)="(\/(?:js|css)\/[^"]+)"/g)].map(m => m[1]);
     assert.ok(files.length >= 3, `Expected scripts and styles, found ${files}`);
-    for (const file of files) await call('GET', file);
+    for (const file of [...files, '/genres.json']) await call('GET', file);
   });
   await step('saves titles in all three trackers', async () => {
     let first;
@@ -86,6 +86,16 @@ try {
       if (format === 'xlsx') assert.equal(data.subarray(0, 2).toString(), 'PK', 'xlsx is not a zip file');
       else assert.ok(data.toString('utf8').includes('Наруто'), `${format} lost the Cyrillic title`);
     }
+  });
+  await step('translates genres in exports and imports', async () => {
+    const english = await (await call('GET', '/api/anime/export/csv?category=ANIME&genres=en')).text();
+    assert.ok(english.includes('Action') && !english.includes('Экшен'), 'the export still has Russian genres');
+    const file = new FormData();
+    file.append('file', new Blob(['russianName,status,genres\n"Heat",DROPPED,"Action;범죄"\n']), 'english.csv');
+    const res = await fetch(`${BASE}/api/anime/import?category=SCREEN`, { method: 'POST', body: file });
+    assert.equal((await res.json()).imported, 1);
+    const page = await json('GET', '/api/anime?category=SCREEN&status=DROPPED');
+    assert.deepEqual(page.content[0].genres, ['Боевик', 'Криминал'], 'translated genres were not recognized');
   });
   await step('exits cleanly', exit);
   await step('keeps the database in its own folder', async () => assert.ok(existsSync(join(work, 'data', 'animedb.mv.db'))));

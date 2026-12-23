@@ -55,7 +55,7 @@ async function findBookPosters(entry, name, names, typed) {
   if (!ani && !dex) throw new Error('Poster sources are unavailable');
   const books = (ani?.data?.Page?.media || []).map(m => ({ media: m, ...fromAniList(m) }));
   const mangas = (dex?.data || []).map(m => ({ dexId: m.id, ...fromMangaDex(m) }));
-  const labels = i => [i.title_english, i.original, i.key, ...(i.names || [])];
+  const labels = i => [i.title_english, i.original, i.key, ...(i.names || []), ...Object.values(i.local || {})];
   // a MangaDex cover already says exactly which title it belongs to
   const knownId = typed ? null : entry.imagePath?.match(/mangadex\.org\/covers\/([0-9a-f-]{36})/)?.[1];
   let manga = mangas.find(m => m.dexId === knownId) || (knownId ? { dexId: knownId } : mangas.find(m => sameTitle(names, labels(m))));
@@ -81,8 +81,8 @@ async function findScreenPosters(entry, name, names) {
   const pool = named.length ? named : rightKind;
   const item = pool.find(i => entry.year && i.year === entry.year) || pool[0];
   if (!item) return { title: '', posters: [] };
-  const data = await screenApi(`images/${item.type}/${item.id}?lang=${item.lang || 'en'}`);
-  const order = l => l === 'ru' ? 0 : l === 'en' ? 1 : l ? 2 : 3;
+  const data = await screenApi(`images/${item.type}/${item.id}?langs=${[...new Set([titleLang(), 'en', item.lang || 'en'])]}`);
+  const order = l => l === titleLang() ? 0 : l === 'en' ? 1 : l ? 2 : 3;
   const posters = (data.posters || []).slice().sort((a, b) => order(a.iso_639_1) - order(b.iso_639_1)).slice(0, 90)
     .map(p => ({ thumb: `https://image.tmdb.org/t/p/w185${p.file_path}`, full: `https://image.tmdb.org/t/p/w500${p.file_path}`,
                  tag: p.iso_639_1 ? p.iso_639_1.toUpperCase() : 'No text' }));

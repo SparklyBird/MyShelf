@@ -44,7 +44,8 @@ Click the logo to switch. Each tracker has its own lists, counts, and accent col
 - **Search and fill** — pick a search result to fill in the title, poster, genres, description, year, and episode or chapter count
 - **Anime** — type a Russian title, routes through Shikimori → romaji → MyAnimeList; if Tenrai/MAL is unavailable, retries via AniList GraphQL
 - **Reading** — searches AniList and MangaDex together, by English or original title
-- **Movies & Series** — searches TMDB in Russian or English
+- **Movies & Series** — searches TMDB in any language
+- **🌐 Languages** — titles, descriptions, and genres in English, Russian, Chinese, Japanese, or Korean, chosen separately for each tracker
 - **⚡ Quick auto-fill** — one-click fill per card without opening any modal
 - **🖼️ Poster picker** — hover a poster and press **＋** to see other posters for the title (MyAnimeList, AniList, MangaDex volume covers, TMDB); hover one to enlarge it, click to use it
 
@@ -130,17 +131,19 @@ The `config` folder is gitignored, so the key never ends up in the repo. The `TM
 
 ---
 
-## 🌐 Localization Note
+## 🌐 Languages
 
-This app is tailored for personal use and is mostly **Russian-first**:
+Press **🌐** in the header to choose a language: **English, Russian, Chinese, Japanese, or Korean**. Everything can use the same one, or each tracker its own, separately for titles and descriptions. Genres and the filter panel have one setting for the whole app.
 
-- **Anime** — Russian title first, Japanese romaji title below; descriptions come from MAL in English
-- **Movies & Series** — Russian title first, original title below; descriptions come from TMDB in Russian
-- **Reading** — English title first, original title below; descriptions are in English
-- **Genre tags** used in filters are in Russian everywhere (e.g. Фэнтези, Комедия, Романтика)
-- For anime, the auto-fill pipeline searches Shikimori (Russian anime database) first to get the correct title, then fetches full details from MyAnimeList — making Russian title lookup accurate even for obscure anime
+- **First start** — a new library starts in the language of the browser, or in English if that one is not supported. An existing library keeps the mixed setup it was made with: Russian titles for anime and movies, English titles for reading.
+- **Original title** — always shown below the main one (Japanese romaji for anime), unless both are the same.
+- **Titles and descriptions** are saved the way they were filled in, so a change applies to titles added after it.
+- **Genres** switch everywhere at once. The database keeps one set of names, and exports use the chosen language. Imports understand all of them.
+- **Descriptions** come from TMDB and MangaDex in the chosen language when they have one. Otherwise the English one is machine-translated.
+- **Anime titles** — Russian from Shikimori and MyAnimeList, Japanese from MyAnimeList, Chinese and Korean from AniList. If none is found, the English title is machine-translated.
+- **Reading titles** come from MangaDex and AniList. If there is none in the chosen language, the English title stays.
 
-If you fork this for your own use, genres and UI labels can be swapped to any language in `app.js` (the `GENRES` and `SCREEN_GENRES` arrays, `STATUS_CFG`, and `CATEGORY_CFG`).
+To add another language: page texts are in `lang.js`, genre names in `genres.json`, and the TMDB language code in `ScreenController.java`.
 
 ---
 
@@ -155,7 +158,7 @@ If you fork this for your own use, genres and UI labels can be swapped to any la
 | APIs | Tenrai API (MAL wrapper), [Shikimori](https://shikimori.one/api/doc), [AniList GraphQL](https://anilist.gitbook.io/anilist-apiv2-docs/), [MangaDex](https://api.mangadex.org/docs/), [TMDB](https://developer.themoviedb.org/docs), Google Translate (free proxy) |
 | Testing | JUnit 5, Mockito, MockMvc |
 | Build | Maven |
-| CI | GitHub Actions: Windows, Linux, and macOS on Java 17 and 21 |
+| CI | GitHub Actions: Windows and Linux on Java 17 and 21, macOS on Java 21 |
 
 ---
 
@@ -175,7 +178,7 @@ src/
 │   │   └── init/             # Startup tasks and database upgrade
 │   └── resources/
 │       ├── application.properties
-│       └── static/           # Frontend (index.html, app.js, posters.js, style.css)
+│       └── static/           # Frontend (index.html, app.js, lang.js, posters.js, style.css, genres.json)
 └── test/
     └── java/com/animetracker/
         ├── controller/       # MockMvc tests

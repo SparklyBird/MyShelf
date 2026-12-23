@@ -226,17 +226,13 @@ public class AnimeService {
     private static final AnimeStatus DEFAULT_IMPORT_STATUS = AnimeStatus.WILL_WATCH;
 
     @Transactional(readOnly = true)
-    public String exportAll(String format, Category category) {
+    public String exportAll(String format, Category category, String genreLang) {
         String normalised = format == null ? "" : format.toLowerCase();
         if (!List.of("json", "csv", "txt").contains(normalised)) {
             throw new IllegalArgumentException("Unsupported export format: " + format);
         }
 
-        List<AnimeResponse> all = new ArrayList<>();
-        for (AnimeStatus status : EXPORT_ORDER) {
-            all.addAll(animeRepository.findByCategoryAndStatusOrderByIdDesc(category, status)
-                    .stream().map(animeMapper::toResponse).collect(Collectors.toList()));
-        }
+        List<AnimeResponse> all = exportRows(category, genreLang);
         log.info("Exporting {} entries as {}", all.size(), normalised);
 
         switch (normalised) {
@@ -248,12 +244,8 @@ public class AnimeService {
 
     /** Styled Excel workbook: column widths, colours, frozen header, filter, real numbers. */
     @Transactional(readOnly = true)
-    public byte[] exportXlsx(Category category) {
-        List<AnimeResponse> all = new ArrayList<>();
-        for (AnimeStatus status : EXPORT_ORDER) {
-            all.addAll(animeRepository.findByCategoryAndStatusOrderByIdDesc(category, status)
-                    .stream().map(animeMapper::toResponse).collect(Collectors.toList()));
-        }
+    public byte[] exportXlsx(Category category, String genreLang) {
+        List<AnimeResponse> all = exportRows(category, genreLang);
         log.info("Exporting {} entries as xlsx", all.size());
         return TableFormats.writeXlsx(all);
     }
@@ -277,6 +269,9 @@ public class AnimeService {
 
         // files made before categories existed land in the category that is open
         parsed.forEach(r -> { if (r.getCategory() == null) r.setCategory(target); });
+
+        // English genre names are accepted, but stored under the usual ones
+        parsed.forEach(r -> r.setGenres(Genres.toStored(r.getGenres(), r.getCategory())));
 
         int total = parsed.size();
         int imported = bulkCreate(parsed).size();
@@ -302,6 +297,16 @@ public class AnimeService {
                 .readerFor(new TypeReference<List<AnimeRequest>>() {})
                 .without(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
                 .readValue(content);
+    }
+
+    private List<AnimeResponse> exportRows(Category category, String genreLang) {
+        List<AnimeResponse> all = new ArrayList<>();
+        for (AnimeStatus status : EXPORT_ORDER) {
+            animeRepository.findByCategoryAndStatusOrderByIdDesc(category, status)
+                    .stream().map(animeMapper::toResponse).forEach(all::add);
+        }
+        all.forEach(a -> a.setGenres(Genres.translate(a.getGenres(), genreLang)));
+        return all;
     }
 
     private String toCsv(List<AnimeResponse> all) {

@@ -85,7 +85,7 @@ class AnimeControllerTest {
 
     @Test
     void exportCsv_sendsAttachmentWithBom() throws Exception {
-        when(animeService.exportAll("csv", Category.ANIME)).thenReturn("russianName\r\n\"Тест\"\r\n");
+        when(animeService.exportAll("csv", Category.ANIME, "ru")).thenReturn("russianName\r\n\"Тест\"\r\n");
 
         MvcResult result = mockMvc.perform(get("/api/anime/export/csv"))
                 .andExpect(status().isOk())
@@ -100,7 +100,7 @@ class AnimeControllerTest {
 
     @Test
     void exportJson_sendsAttachmentWithoutBom() throws Exception {
-        when(animeService.exportAll("json", Category.ANIME)).thenReturn("[]");
+        when(animeService.exportAll("json", Category.ANIME, "ru")).thenReturn("[]");
 
         MvcResult result = mockMvc.perform(get("/api/anime/export/json"))
                 .andExpect(status().isOk())
@@ -113,7 +113,7 @@ class AnimeControllerTest {
 
     @Test
     void exportUnknownFormat_returns400() throws Exception {
-        when(animeService.exportAll("xml", Category.ANIME))
+        when(animeService.exportAll("xml", Category.ANIME, "ru"))
                 .thenThrow(new IllegalArgumentException("Unsupported export format: xml"));
 
         mockMvc.perform(get("/api/anime/export/xml"))

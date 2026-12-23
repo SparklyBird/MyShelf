@@ -16,7 +16,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.client.RestTemplate;
 import org.springframework.web.util.UriComponentsBuilder;
 
-/** Movie and series metadata from TMDB, in Russian. */
+/** Movie and series metadata from TMDB, in any language the page offers. */
 @RestController
 @RequestMapping("/api/screen")
 public class ScreenController {
@@ -31,27 +31,38 @@ public class ScreenController {
     private String apiKey;
 
     @GetMapping("/search")
-    public ResponseEntity<String> search(@RequestParam String q) {
+    public ResponseEntity<String> search(@RequestParam String q, @RequestParam(defaultValue = "ru") String lang) {
         return get(UriComponentsBuilder.fromHttpUrl(TMDB + "/search/multi")
                 .queryParam("query", "{q}").queryParam("include_adult", false)
-                .queryParam("language", "ru-RU"), q);
+                .queryParam("language", language(lang)), q);
     }
 
     @GetMapping("/details/{type}/{id}")
-    public ResponseEntity<String> details(@PathVariable String type, @PathVariable int id) {
+    public ResponseEntity<String> details(@PathVariable String type, @PathVariable int id,
+                                          @RequestParam(defaultValue = "ru") String lang) {
         String path = "tv".equals(type) ? "/tv/" : "/movie/";
-        return get(UriComponentsBuilder.fromHttpUrl(TMDB + path + id).queryParam("language", "ru-RU"));
+        return get(UriComponentsBuilder.fromHttpUrl(TMDB + path + id).queryParam("language", language(lang)));
     }
 
-    /** Posters in Russian, English, the original language, and without text. */
+    private static String language(String lang) {
+        switch (lang) {
+            case "en": return "en-US";
+            case "zh": return "zh-CN";
+            case "ja": return "ja-JP";
+            case "ko": return "ko-KR";
+            default:   return "ru-RU";
+        }
+    }
+
+    /** Posters in the given languages (comma-separated codes) and without text. */
     @GetMapping("/images/{type}/{id}")
     public ResponseEntity<String> images(@PathVariable String type, @PathVariable int id,
-                                         @RequestParam(defaultValue = "en") String lang) {
+                                         @RequestParam(defaultValue = "ru,en") String langs) {
         String path = "tv".equals(type) ? "/tv/" : "/movie/";
-        String original = lang.matches("[a-z]{2}") ? lang : "en";
+        String known = langs.matches("[a-z]{2}(,[a-z]{2}){0,4}") ? langs : "en";
         // "language" must stay out here: TMDB would use it to filter the posters
         return get(UriComponentsBuilder.fromHttpUrl(TMDB + path + id + "/images")
-                .queryParam("include_image_language", "ru,en,null," + original));
+                .queryParam("include_image_language", known + ",null"));
     }
 
     private ResponseEntity<String> get(UriComponentsBuilder url, Object... values) {

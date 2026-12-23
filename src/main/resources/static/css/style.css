@@ -735,3 +735,19 @@ input[type=file] { color: var(--text2); padding: .3rem; }
   position: fixed; z-index: 401; aspect-ratio: 2/3; object-fit: contain; pointer-events: none;
   background: #000; border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow);
 }
+
+/* ── LANGUAGES ── */
+.btn-lang {
+  width: 38px; padding: .42rem 0; margin-right: .6rem; font-size: .95rem; line-height: 1.2; cursor: pointer; vertical-align: middle;
+  background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
+}
+.btn-lang:hover { background: var(--border); }
+.modal-lang { width: 600px; max-width: calc(100vw - 20px); }
+.lang-body { padding: 1rem 1.5rem 1.4rem; display: flex; flex-direction: column; gap: 1rem; }
+.lang-presets { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; font-size: .88rem; }
+.lang-presets button { height: 2.3rem; padding-top: 0; padding-bottom: 0; }
+.lang-grid { display: grid; grid-template-columns: auto 1fr 1fr; gap: .6rem .8rem; align-items: center; font-size: .88rem; }
+.lang-grid small, .lang-note { color: var(--muted); }
+.lang-grid select { width: 100%; }
+.lang-grid .lang-wide { grid-column: span 2; }
+.lang-note { font-size: .76rem; line-height: 1.5; }

@@ -132,7 +132,7 @@ class AnimeServiceTest {
         stubAllSectionsEmptyExcept(AnimeStatus.WATCHING, entity);
         when(animeMapper.toResponse(entity)).thenReturn(r);
 
-        String csv = animeService.exportAll("csv", Category.ANIME);
+        String csv = animeService.exportAll("csv", Category.ANIME, "ru");
 
         assertThat(csv).startsWith("russianName,japaneseName,status,rating,genres,");
         assertThat(csv).contains("\"Блич, часть 1\"");
@@ -150,7 +150,7 @@ class AnimeServiceTest {
         stubAllSectionsEmptyExcept(AnimeStatus.DROPPED, entity);
         when(animeMapper.toResponse(entity)).thenReturn(r);
 
-        String txt = animeService.exportAll("txt", Category.ANIME);
+        String txt = animeService.exportAll("txt", Category.ANIME, "ru");
 
         assertThat(txt).contains("# Dropped");
         assertThat(txt).contains("Наруто");
@@ -159,7 +159,7 @@ class AnimeServiceTest {
 
     @Test
     void exportAll_rejectsUnknownFormat() {
-        assertThatThrownBy(() -> animeService.exportAll("xml", Category.ANIME))
+        assertThatThrownBy(() -> animeService.exportAll("xml", Category.ANIME, "ru"))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("xml");
     }
@@ -190,7 +190,7 @@ class AnimeServiceTest {
         stubAllSectionsEmptyExcept(AnimeStatus.WATCHED, entity);
         when(animeMapper.toResponse(entity)).thenReturn(r);
 
-        String json = animeService.exportAll("json", Category.ANIME);
+        String json = animeService.exportAll("json", Category.ANIME, "ru");
         assertThat(json).contains("Стальной алхимик");
 
         AnimeRequest back = importAndCaptureSingle(json, "backup.json");

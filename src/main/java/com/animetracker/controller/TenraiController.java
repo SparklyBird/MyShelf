@@ -91,14 +91,12 @@ public class TenraiController {
 
     // Interfaces with the free Google Translate endpoint to convert text strings
     @GetMapping("/translate")
-    public ResponseEntity<String> translate(
+    public ResponseEntity<Map<String, Object>> translate(
             @RequestParam String q,
             @RequestParam(defaultValue = "en") String sl,
             @RequestParam(defaultValue = "ru") String tl) {
         String translated = translateText(q, sl, tl);
-        return ResponseEntity.ok(
-                "{\"responseData\":{\"translatedText\":\"" +
-                        translated.replace("\\", "\\\\").replace("\"", "\\\"") + "\"}}");
+        return ResponseEntity.ok(Map.of("responseData", Map.of("translatedText", translated)));
     }
 
     // Processes and translates incoming anime title and synopsis payloads into Russian
@@ -124,7 +122,7 @@ public class TenraiController {
     public ResponseEntity<String> anilistSearch(@RequestParam String q) {
         log.info("AniList search: {}", q);
         String query = "query ($search: String) { Page(perPage: 8) { media(search: $search, type: ANIME, sort: POPULARITY_DESC) { " +
-                "id title { english romaji native } coverImage { large extraLarge } description episodes averageScore seasonYear genres } } }";
+                "id idMal title { english romaji native } synonyms countryOfOrigin coverImage { large extraLarge } description episodes averageScore seasonYear genres } } }";
         Map<String, Object> variables = Map.of("search", q);
         Map<String, Object> requestBody = Map.of("query", query, "variables", variables);
 
@@ -147,7 +145,7 @@ public class TenraiController {
     public ResponseEntity<String> anilistDetails(@PathVariable int id) {
         log.info("AniList details: {}", id);
         String query = "query ($id: Int) { Media(id: $id, type: ANIME) { " +
-                "id title { english romaji native } coverImage { large extraLarge } description episodes averageScore seasonYear genres } }";
+                "id idMal title { english romaji native } synonyms countryOfOrigin coverImage { large extraLarge } description episodes averageScore seasonYear genres } }";
         Map<String, Object> variables = Map.of("id", id);
         Map<String, Object> requestBody = Map.of("query", query, "variables", variables);
 
