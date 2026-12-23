@@ -4,12 +4,12 @@
    ============================================================ */
 
 const CATEGORY_CFG = {
-  ANIME:   { icon:'🎌', title:'Anime Tracker', noun:'anime', add:'Add Anime',
+  ANIME:   { icon:'🎌', title:'Anime Tracker', noun:'anime',
              unit:'ep.', total:'Episodes total', done:'Watched ep.', original:'Japanese Name' },
-  READING: { icon:'📖', title:'Reading Tracker', noun:'titles', add:'Add Title',
+  READING: { icon:'📖', title:'Reading Tracker', noun:'titles',
              unit:'ch.', total:'Chapters total', done:'Read ch.', original:'Original Name',
              kinds:{ MANGA:'Manga', MANHWA:'Manhwa', MANHUA:'Manhua' } },
-  SCREEN:  { icon:'🎬', title:'Movies & Series Tracker', noun:'titles', add:'Add Title',
+  SCREEN:  { icon:'🎬', title:'Movies & Series Tracker', noun:'titles',
              unit:'ep.', total:'Episodes total', done:'Watched ep.', original:'Original Name',
              kinds:{ MOVIE:'Movie', SERIES:'Series' } },
 };
@@ -148,7 +148,6 @@ function applyCategory() {
   document.documentElement.dataset.category = S.category;
   document.title = c.title;
   document.getElementById('logoBtn').textContent = `${c.icon} ${c.title}`;
-  document.getElementById('addBtn').textContent = `＋ ${c.add}`;
   document.getElementById('searchInput').placeholder = `Search ${c.noun}...`;
   renderTabs();
   document.getElementById('tmdbCredit').classList.toggle('hidden', !isScreen());
@@ -657,7 +656,7 @@ function setEditStatus(status) {
 
 function openAddModal() {
   S.editingId=null; clearForm(); clearTenrai();
-  document.getElementById('editModalTitle').textContent=cfg().add;
+  document.getElementById('editModalTitle').textContent='Add Title';
   S.formAdult=null; S.lastPick=null;
   setEditStatus(assignableStatus(S.status));
   document.getElementById('dupeWarning').classList.add('hidden');
@@ -675,7 +674,7 @@ async function openEditModalById(id) {
 
 function openEditModal(anime) {
   S.editingId=anime.id; clearTenrai();
-  document.getElementById('editModalTitle').textContent=isReading()?'Edit Title':'Edit Anime';
+  document.getElementById('editModalTitle').textContent='Edit Title';
   S.formAdult=null; S.lastPick=null;
   document.getElementById('fKind').value=anime.kind||'';
   document.getElementById('fRussianName').value=anime.russianName||'';
