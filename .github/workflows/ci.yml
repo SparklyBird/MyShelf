@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# The jobs only read the repository, so the workflow token gets nothing more.
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: ${{ matrix.os }}, Java ${{ matrix.java }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        java: ["17", "21"]
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+          cache: maven
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - name: Build and unit tests
+        run: mvn --batch-mode --no-transfer-progress clean verify
+      - name: Check JavaScript syntax
+        run: |
+          node --check src/main/resources/static/js/app.js
+          node --check src/main/resources/static/js/posters.js
+      # Starts the built app on this OS, uses it over HTTP, restarts it and checks nothing got lost.
+      - name: Run the app on this OS
+        run: node .github/smoke-test.mjs

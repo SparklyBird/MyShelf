@@ -1,0 +1,101 @@
+// Runs the packaged app the way a user would: start, add titles, export, exit, start again.
+// Everything happens in a temporary folder, so a real database is never touched.
+// Usage (after "mvn package"): node .github/smoke-test.mjs
+import { spawn } from 'node:child_process';
+import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import assert from 'node:assert/strict';
+
+const PORT = 18080, BASE = `http://127.0.0.1:${PORT}`;
+const work = mkdtempSync(join(tmpdir(), 'anime-tracker-'));
+const jar = readdirSync('target').find(f => /^anime-tracker-.*\.jar$/.test(f));
+assert.ok(jar, 'No jar in target. Run "mvn package" first');
+
+let app, log = '';
+
+async function start() {
+  app = spawn('java', ['-jar', resolve('target', jar), `--server.port=${PORT}`], { cwd: work });
+  app.closed = new Promise(done => app.once('exit', done));
+  app.stdout.on('data', d => { log += d; });
+  app.stderr.on('data', d => { log += d; });
+  for (let i = 0; i < 90; i++) {
+    if (app.exitCode !== null) throw new Error(`The app stopped with code ${app.exitCode}`);
+    try { if ((await fetch(`${BASE}/api/anime/counts`)).ok) return; } catch { /* not up yet */ }
+    await new Promise(r => setTimeout(r, 1000));
+  }
+  throw new Error('The app did not start within 90 seconds');
+}
+
+async function exit() {
+  await call('POST', '/api/system/shutdown');
+  const code = await Promise.race([app.closed, new Promise(r => setTimeout(r, 30000, 'timeout'))]);
+  assert.equal(code, 0, `Exit button: expected code 0, got ${code}`);
+}
+
+async function call(method, path, body) {
+  const res = await fetch(BASE + path, { method, body: body && JSON.stringify(body), headers: { 'Content-Type': 'application/json' } });
+  assert.ok(res.ok, `${method} ${path} answered ${res.status}`);
+  return res;
+}
+const json = async (...args) => (await call(...args)).json();
+
+async function step(name, run) {
+  await run();
+  console.log(`ok  ${name}`);
+}
+
+const TITLES = [
+  { category: 'ANIME', status: 'WATCHED', russianName: 'Наруто', japaneseName: 'Naruto', genres: ['Экшен'] },
+  { category: 'ANIME', status: 'FAVORITE', russianName: 'Наруто', japaneseName: 'Naruto' },
+  { category: 'READING', status: 'AXED', russianName: 'Tower Hunter', japaneseName: '탑 사냥꾼', kind: 'MANHWA', adult: true },
+  { category: 'SCREEN', status: 'WATCHING', russianName: 'Во все тяжкие', japaneseName: 'Breaking Bad', kind: 'SERIES', episodeCount: 62 },
+];
+const POSTER = 'https://example.com/poster.jpg';
+
+async function checkSaved() {
+  for (const t of TITLES) {
+    const page = await json('GET', `/api/anime?category=${t.category}&status=${t.status}`);
+    assert.equal(page.content.length, 1, `${t.category} ${t.status}: expected 1 title`);
+    for (const [key, value] of Object.entries(t)) assert.deepEqual(page.content[0][key], value, `${t.russianName}: ${key}`);
+    if (t.category === 'ANIME') assert.equal(page.content[0].imagePath, POSTER, 'poster is shared with the Favorites copy');
+  }
+}
+
+try {
+  await step('starts with an empty database', start);
+  await step('serves the page and its files', async () => {
+    const html = await (await call('GET', '/')).text();
+    const files = [...html.matchAll(/(?:src|href)="(\/(?:js|css)\/[^"]+)"/g)].map(m => m[1]);
+    assert.ok(files.length >= 3, `Expected scripts and styles, found ${files}`);
+    for (const file of files) await call('GET', file);
+  });
+  await step('saves titles in all three trackers', async () => {
+    let first;
+    for (const t of TITLES) { const saved = await json('POST', '/api/anime', t); first ??= saved.id; }
+    await json('PUT', `/api/anime/${first}/poster`, { imagePath: POSTER });
+    await checkSaved();
+  });
+  await step('hides 18+ titles', async () => {
+    assert.equal((await json('GET', '/api/anime/counts?category=READING&hideAdult=true')).AXED ?? 0, 0);
+    assert.equal((await json('GET', '/api/anime/counts?category=READING')).AXED, 1);
+  });
+  await step('exports every format', async () => {
+    for (const format of ['json', 'csv', 'txt', 'xlsx']) {
+      const data = Buffer.from(await (await call('GET', `/api/anime/export/${format}?category=ANIME`)).arrayBuffer());
+      if (format === 'xlsx') assert.equal(data.subarray(0, 2).toString(), 'PK', 'xlsx is not a zip file');
+      else assert.ok(data.toString('utf8').includes('Наруто'), `${format} lost the Cyrillic title`);
+    }
+  });
+  await step('exits cleanly', exit);
+  await step('keeps the database in its own folder', async () => assert.ok(existsSync(join(work, 'data', 'animedb.mv.db'))));
+  await step('starts again with everything still there', async () => { await start(); await checkSaved(); });
+  await step('exits cleanly again', exit);
+  console.log(`\nAll good on ${process.platform}`);
+} catch (e) {
+  console.error(`\nFAILED: ${e.message}\n\n--- app log ---\n${log.slice(-6000)}`);
+  process.exitCode = 1;
+} finally {
+  if (app && app.exitCode === null) { app.kill(); await app.closed; }
+  try { rmSync(work, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 }); } catch { /* temp folder, the OS cleans it */ }
+}

@@ -631,13 +631,18 @@ function starsHtml(rating, cls) {
   return h;
 }
 
+function posterHtml(anime) {
+  const poster = anime.imagePath
+    ? `<img src="${esc(coverSrc(anime.imagePath))}" alt="" loading="lazy" onerror="this.outerHTML='<div class=item-poster-placeholder>${cfg().icon}</div>'">`
+    : `<div class="item-poster-placeholder">${cfg().icon}</div>`;
+  return `${poster}<button type="button" class="poster-btn" title="Change poster" aria-label="Change poster" onclick="event.stopPropagation();openPosterPicker(this,${anime.id})">＋</button>`;
+}
+
 function createItem(anime) {
   const el = document.createElement('div');
   el.className='anime-item';
-
-  const poster = anime.imagePath
-    ? `<img src="${esc(coverSrc(anime.imagePath))}" alt="" loading="lazy" onerror="this.parentNode.innerHTML='<div class=item-poster-placeholder>${cfg().icon}</div>'">`
-    : `<div class="item-poster-placeholder">${cfg().icon}</div>`;
+  el.dataset.id = anime.id;
+  el.dataset.title = (anime.russianName || '').toLowerCase();
 
   const stars = starsHtml(anime.rating,'istar');
   const genresLine = (anime.genres||[]).map(g=>`<span>${esc(g)}</span>`).join('');
@@ -647,7 +652,7 @@ function createItem(anime) {
   if(anime.episodeCount) metaParts.push(`<span>${anime.episodesWatched!=null?anime.episodesWatched+' / ':''}${anime.episodeCount} ${cfg().unit}</span>`);
 
   el.innerHTML=`
-    <div class="item-poster">${poster}</div>
+    <div class="item-poster poster-spot">${posterHtml(anime)}</div>
     <div class="item-info">
       <div class="item-title">${esc(anime.russianName)}${anime.adult&&has18()?'<span class="badge-adult">18+</span>':''}</div>
       ${anime.japaneseName?`<div class="item-japanese">${esc(anime.japaneseName)}</div>`:''}
@@ -1469,7 +1474,7 @@ function fromTmdb(m) {
   const title = m.title || m.name || '';
   const year = parseInt((m.release_date || m.first_air_date || '').slice(0, 4)) || null;
   return {
-    id: m.id, type: m.media_type, title_english: title,
+    id: m.id, type: m.media_type, lang: m.original_language, title_english: title,
     original: m.original_title || m.original_name || title, year,
     images: { jpg: { image_url: m.poster_path ? `https://image.tmdb.org/t/p/w500${m.poster_path}` : '' } },
     synopsis: m.overview || '', episodes: null,

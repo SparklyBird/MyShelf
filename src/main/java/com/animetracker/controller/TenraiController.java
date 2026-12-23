@@ -24,6 +24,7 @@ public class TenraiController {
 
     private static final String TENRAI_SEARCH = "https://api.tenrai.org/v1/anime?q={q}&limit=8&sfw=true";
     private static final String TENRAI_DETAIL = "https://api.tenrai.org/v1/anime/{id}";
+    private static final String TENRAI_PICTURES = "https://api.tenrai.org/v1/{type}/{id}/pictures";
     private static final String SHIKIMORI_SEARCH = "https://shikimori.one/api/animes?search={q}&limit=10&order=popularity";
     private static final String ANILIST_GRAPHQL = "https://graphql.anilist.co";
     private static final String GTRANSLATE    =
@@ -75,6 +76,19 @@ public class TenraiController {
         }
     }
 
+    // Lists every poster MyAnimeList has for an anime or manga
+    @GetMapping("/pictures/{type}/{id}")
+    public ResponseEntity<String> pictures(@PathVariable String type, @PathVariable int id) {
+        String kind = "manga".equals(type) ? "manga" : "anime";
+        try {
+            return ResponseEntity.ok(restTemplate.getForObject(TENRAI_PICTURES, String.class, kind, id));
+        } catch (Exception e) {
+            log.error("Tenrai pictures error: {}", e.getMessage());
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                    .body("{\"error\":\"Tenrai API is temporarily unavailable.\"}");
+        }
+    }
+
     // Interfaces with the free Google Translate endpoint to convert text strings
     @GetMapping("/translate")
     public ResponseEntity<String> translate(
@@ -110,7 +124,7 @@ public class TenraiController {
     public ResponseEntity<String> anilistSearch(@RequestParam String q) {
         log.info("AniList search: {}", q);
         String query = "query ($search: String) { Page(perPage: 8) { media(search: $search, type: ANIME, sort: POPULARITY_DESC) { " +
-                "id title { english romaji native } coverImage { large } description episodes averageScore seasonYear genres } } }";
+                "id title { english romaji native } coverImage { large extraLarge } description episodes averageScore seasonYear genres } } }";
         Map<String, Object> variables = Map.of("search", q);
         Map<String, Object> requestBody = Map.of("query", query, "variables", variables);
 
@@ -133,7 +147,7 @@ public class TenraiController {
     public ResponseEntity<String> anilistDetails(@PathVariable int id) {
         log.info("AniList details: {}", id);
         String query = "query ($id: Int) { Media(id: $id, type: ANIME) { " +
-                "id title { english romaji native } coverImage { large } description episodes averageScore seasonYear genres } }";
+                "id title { english romaji native } coverImage { large extraLarge } description episodes averageScore seasonYear genres } }";
         Map<String, Object> variables = Map.of("id", id);
         Map<String, Object> requestBody = Map.of("query", query, "variables", variables);
 

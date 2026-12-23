@@ -33,13 +33,25 @@ public class ScreenController {
     @GetMapping("/search")
     public ResponseEntity<String> search(@RequestParam String q) {
         return get(UriComponentsBuilder.fromHttpUrl(TMDB + "/search/multi")
-                .queryParam("query", "{q}").queryParam("include_adult", false), q);
+                .queryParam("query", "{q}").queryParam("include_adult", false)
+                .queryParam("language", "ru-RU"), q);
     }
 
     @GetMapping("/details/{type}/{id}")
     public ResponseEntity<String> details(@PathVariable String type, @PathVariable int id) {
         String path = "tv".equals(type) ? "/tv/" : "/movie/";
-        return get(UriComponentsBuilder.fromHttpUrl(TMDB + path + id));
+        return get(UriComponentsBuilder.fromHttpUrl(TMDB + path + id).queryParam("language", "ru-RU"));
+    }
+
+    /** Posters in Russian, English, the original language, and without text. */
+    @GetMapping("/images/{type}/{id}")
+    public ResponseEntity<String> images(@PathVariable String type, @PathVariable int id,
+                                         @RequestParam(defaultValue = "en") String lang) {
+        String path = "tv".equals(type) ? "/tv/" : "/movie/";
+        String original = lang.matches("[a-z]{2}") ? lang : "en";
+        // "language" must stay out here: TMDB would use it to filter the posters
+        return get(UriComponentsBuilder.fromHttpUrl(TMDB + path + id + "/images")
+                .queryParam("include_image_language", "ru,en,null," + original));
     }
 
     private ResponseEntity<String> get(UriComponentsBuilder url, Object... values) {
@@ -48,7 +60,6 @@ public class ScreenController {
         }
         String key = apiKey.trim();
         HttpHeaders headers = new HttpHeaders();
-        url.queryParam("language", "ru-RU");
         if (key.length() > 40) headers.set("Authorization", "Bearer " + key);
         else url.queryParam("api_key", key);
         try {

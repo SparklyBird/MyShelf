@@ -10,6 +10,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
@@ -24,6 +25,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -142,5 +144,25 @@ class AnimeControllerTest {
 
         mockMvc.perform(multipart("/api/anime/import").file(empty))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void setPoster_savesWebAndUploadedImages() throws Exception {
+        AnimeResponse r = new AnimeResponse();
+        r.setId(7L); r.setImagePath("https://example.com/poster.jpg");
+        when(animeService.setPoster(7L, "https://example.com/poster.jpg")).thenReturn(r);
+
+        mockMvc.perform(put("/api/anime/7/poster").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"imagePath\":\"https://example.com/poster.jpg\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.imagePath").value("https://example.com/poster.jpg"));
+    }
+
+    @Test
+    void setPoster_rejectsAnythingThatIsNotAnImageLink() throws Exception {
+        for (String bad : List.of("{}", "{\"imagePath\":\"\"}", "{\"imagePath\":\"javascript:alert(1)\"}")) {
+            mockMvc.perform(put("/api/anime/7/poster").contentType(MediaType.APPLICATION_JSON).content(bad))
+                    .andExpect(status().isBadRequest());
+        }
     }
 }

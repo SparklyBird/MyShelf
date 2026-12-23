@@ -87,6 +87,16 @@ public class AnimeService {
         return counts;
     }
 
+    /** Like the 18+ mark, a poster is shared by the main entry and its Favorites copy. */
+    @Transactional
+    public AnimeResponse setPoster(Long id, String imagePath) {
+        Anime anime = findById(id);
+        anime.setImagePath(imagePath);
+        animeRepository.findByCategoryAndRussianNameIgnoreCase(anime.getCategory(), anime.getRussianName())
+                .forEach(copy -> copy.setImagePath(imagePath));
+        return animeMapper.toResponse(animeRepository.save(anime));
+    }
+
     /** The 18+ mark belongs to the title, so the main entry and its Favorites copy change together. */
     @Transactional
     public AnimeResponse setAdult(Long id, boolean adult) {

@@ -152,6 +152,16 @@ public class AnimeController {
         return ResponseEntity.ok(animeService.setAdult(id, value));
     }
 
+    @PutMapping("/{id}/poster")
+    public ResponseEntity<AnimeResponse> setPoster(@PathVariable Long id, @RequestBody Map<String, String> body) {
+        String imagePath = body.get("imagePath");
+        if (imagePath == null || imagePath.length() > 500 || !imagePath.matches("(https?://|/uploads/)\\S+")) {
+            return ResponseEntity.badRequest().build();
+        }
+        log.info("PUT /api/anime/{}/poster", id);
+        return ResponseEntity.ok(animeService.setPoster(id, imagePath));
+    }
+
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(@PathVariable Long id) {
         log.info("DELETE /api/anime/{}", id);

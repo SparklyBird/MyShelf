@@ -18,6 +18,9 @@ uploads/
 *.ps1
 *.vbs
 
+# ── Patch files (temporary) ───────────────────────────────
+*.patch
+
 # ── Import/migration scripts (one-time use) ───────────────
 import_anime.py
 

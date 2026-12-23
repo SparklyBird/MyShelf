@@ -1,5 +1,7 @@
 # 🎌 Anime Tracker
 
+[![CI](https://github.com/SparklyBird/Anime-Tracker/actions/workflows/ci.yml/badge.svg)](https://github.com/SparklyBird/Anime-Tracker/actions/workflows/ci.yml)
+
 A personal tracker for **anime**, **manga / manhwa / manhua**, and **movies & series**, built with **Spring Boot** + **vanilla JS**.  
 Track what you're watching or reading, finished, dropped, or plan to start — with posters, descriptions, genres, and episode or chapter counts pulled automatically.
 
@@ -44,6 +46,7 @@ Click the logo to switch. Each tracker has its own lists, counts, and accent col
 - **Reading** — searches AniList and MangaDex together, by English or original title
 - **Movies & Series** — searches TMDB in Russian or English
 - **⚡ Quick auto-fill** — one-click fill per card without opening any modal
+- **🖼️ Poster picker** — hover a poster and press **＋** to see other posters for the title (MyAnimeList, AniList, MangaDex volume covers, TMDB); hover one to enlarge it, click to use it
 
 ### Organizing
 
@@ -93,6 +96,10 @@ Then open **http://localhost:8080** in your browser.
 The H2 database is created automatically at `./data/animedb.mv.db` on first run — this file is gitignored (it's your personal data).
 
 **Updating from an older version?** The database is upgraded automatically on the next start, and existing titles stay in the Anime tracker. Press **Exit** and copy the `data` folder first, so you have a backup.
+
+### Tests
+
+`mvn verify` runs the unit tests. After that, `node .github/smoke-test.mjs` starts the built app in a temporary folder, adds titles, exports them, restarts it, and checks that nothing was lost. Both run on Windows, Linux, and macOS on every push.
 
 ---
 
@@ -148,6 +155,7 @@ If you fork this for your own use, genres and UI labels can be swapped to any la
 | APIs | Tenrai API (MAL wrapper), [Shikimori](https://shikimori.one/api/doc), [AniList GraphQL](https://anilist.gitbook.io/anilist-apiv2-docs/), [MangaDex](https://api.mangadex.org/docs/), [TMDB](https://developer.themoviedb.org/docs), Google Translate (free proxy) |
 | Testing | JUnit 5, Mockito, MockMvc |
 | Build | Maven |
+| CI | GitHub Actions: Windows, Linux, and macOS on Java 17 and 21 |
 
 ---
 
@@ -167,7 +175,7 @@ src/
 │   │   └── init/             # Startup tasks and database upgrade
 │   └── resources/
 │       ├── application.properties
-│       └── static/           # Frontend (index.html, app.js, style.css)
+│       └── static/           # Frontend (index.html, app.js, posters.js, style.css)
 └── test/
     └── java/com/animetracker/
         ├── controller/       # MockMvc tests

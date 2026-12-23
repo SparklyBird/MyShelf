@@ -97,6 +97,20 @@ class AnimeServiceTest {
     }
 
     @Test
+    void setPoster_changesTheFavoritesCopyToo() {
+        Anime main = Anime.builder().id(1L).russianName("Блич").status(AnimeStatus.WATCHED).category(Category.ANIME).build();
+        Anime copy = Anime.builder().id(2L).russianName("Блич").status(AnimeStatus.FAVORITE).category(Category.ANIME).build();
+        when(animeRepository.findById(1L)).thenReturn(Optional.of(main));
+        when(animeRepository.findByCategoryAndRussianNameIgnoreCase(Category.ANIME, "Блич")).thenReturn(List.of(main, copy));
+        when(animeRepository.save(main)).thenReturn(main);
+
+        animeService.setPoster(1L, "https://example.com/new.jpg");
+
+        assertThat(main.getImagePath()).isEqualTo("https://example.com/new.jpg");
+        assertThat(copy.getImagePath()).isEqualTo("https://example.com/new.jpg");
+    }
+
+    @Test
     void delete_callsRepositoryDelete() {
         Anime a = Anime.builder().id(5L).russianName("X").status(AnimeStatus.DROPPED).build();
         when(animeRepository.findById(5L)).thenReturn(Optional.of(a));

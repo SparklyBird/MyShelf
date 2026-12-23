@@ -51,10 +51,21 @@ public class ReadingController {
         return get("MangaDex", uri);
     }
 
+    /** Every cover MangaDex has for one title, volume by volume. */
+    @GetMapping("/covers/{mangaId}")
+    public ResponseEntity<String> covers(@PathVariable String mangaId) {
+        if (!MANGA_ID.matcher(mangaId).matches()) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
+        }
+        return get("MangaDex", UriComponentsBuilder.fromHttpUrl("https://api.mangadex.org/cover")
+                .queryParam("manga[]", "{id}").queryParam("limit", 100).queryParam("order[volume]", "asc")
+                .encode().buildAndExpand(mangaId).toUri());
+    }
+
     @GetMapping("/anilist")
     public ResponseEntity<String> anilist(@RequestParam String q) {
         String query = "query ($search: String) { Page(perPage: 8) { media(search: $search, type: MANGA) { "
-                + "id title { english romaji native } coverImage { large } description chapters "
+                + "id idMal title { english romaji native } coverImage { large extraLarge } description chapters "
                 + "startDate { year } genres countryOfOrigin isAdult } } }";
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
