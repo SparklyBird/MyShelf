@@ -30,6 +30,7 @@ import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -199,7 +200,9 @@ public class AnimeService {
     public void delete(Long id) {
         log.info("Deleting anime id={}", id);
         Anime anime = findById(id);
-        if (anime.getImagePath() != null && anime.getImagePath().startsWith("/uploads/")) {
+        // the main entry and its Favorites copy share one uploaded poster
+        boolean shared = copiesOf(anime).stream().anyMatch(copy -> Objects.equals(copy.getImagePath(), anime.getImagePath()));
+        if (!shared && anime.getImagePath() != null && anime.getImagePath().startsWith("/uploads/")) {
             deleteImageFile(anime.getImagePath());
         }
         animeRepository.delete(anime);
@@ -216,6 +219,7 @@ public class AnimeService {
             deleteImageFile(anime.getImagePath());
         }
         anime.setImagePath("/uploads/" + filename);
+        copiesOf(anime).forEach(copy -> copy.setImagePath(anime.getImagePath()));   // the old file is gone for them too
         log.info("Uploaded image for anime id={}: {}", id, filename);
         return animeMapper.toResponse(animeRepository.save(anime));
     }
@@ -487,6 +491,12 @@ public class AnimeService {
     private Anime findById(Long id) {
         return animeRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Anime not found: " + id));
+    }
+
+    /** The same title in other tabs: the Favorites copy, or the main entry of that copy. */
+    private List<Anime> copiesOf(Anime anime) {
+        return animeRepository.findByCategoryAndRussianNameIgnoreCase(anime.getCategory(), anime.getRussianName()).stream()
+                .filter(other -> !Objects.equals(other.getId(), anime.getId())).collect(Collectors.toList());
     }
 
     private void deleteImageFile(String imagePath) {

@@ -52,7 +52,7 @@ Click the logo to switch. Each tracker has its own lists, counts, and accent col
 ### Organizing
 
 - **Tabs like in a browser** — drag to reorder, right-click to rename, recolor, or remove, **+** to add your own (up to 20 in each tracker). Removing an added tab asks where its titles should go; the built-in ones can be renamed, but not removed
-- **⭐ Favorite toggle** — add or remove a title from Favorites with one click in the detail modal (Anime, Movies & Series)
+- **⭐ Favorite toggle** — add or remove a title from Favorites with one click in the detail modal. Anime and Movies & Series have it from the start; in Reading, add a tab named **Favorites** and the button appears
 - **🪓 Axed list** — for manga and manhwa that were cancelled and won't continue (Reading)
 - **🔞 18+ mark** — mark a title as 18+ in the detail modal, and hide marked titles with one button (Anime, Reading)
 - **Type filter** — Manga / Manhwa / Manhua, or Movie / Series

@@ -1755,7 +1755,8 @@ async function updateAnimeRating(id, rating) {
 async function updateFavoriteButton(anime) {
   const favBtn = document.getElementById('detailFavoriteBtn');
   if (!favBtn) return;
-  favBtn.classList.toggle('hidden', isReading());   // Reading has no Favorite section
+  // Reading gets this button when a tab named "Favorites" is added there
+  favBtn.classList.toggle('hidden', !inCategory('FAVORITE'));
   
   // Check if a favorite entry exists for this anime (by name, different ID)
   try {
@@ -1768,14 +1769,18 @@ async function updateFavoriteButton(anime) {
     if (favoriteEntry) {
       favBtn.innerHTML = `<span style="color:var(--star);">★</span> ${favoritesRenamed() ? `Remove from ${esc(favoritesName())}` : 'Remove Favorite'}`;
       favBtn.className = 'btn-accent';
-      favBtn.onclick = () => removeFavorite(anime, favoriteEntry.id);
+      const home = allMatches.find(a =>
+        a.status !== 'FAVORITE' &&
+        a.russianName.toLowerCase() === anime.russianName.toLowerCase()
+      );
+      favBtn.onclick = () => removeFavorite(anime, favoriteEntry.id, home);
     } else {
       favBtn.textContent = `☆ Add to ${favoritesName()}`;
       favBtn.className = 'btn-accent';
       favBtn.onclick = () => addToFavorites(anime);
     }
-    // an older Reading favorite can still be removed
-    favBtn.classList.toggle('hidden', isReading() && !favoriteEntry);
+    // a favorite from an old backup can be removed without such a tab
+    favBtn.classList.toggle('hidden', !inCategory('FAVORITE') && !favoriteEntry);
   } catch (e) {
     console.error('Failed to check favorite status:', e);
   }
@@ -1801,7 +1806,8 @@ async function addToFavorites(anime) {
   }
 }
 
-async function removeFavorite(anime, favoriteId) {
+// home: the same title in its own tab, missing if it is only in Favorites
+async function removeFavorite(anime, favoriteId, home) {
   // Use custom confirmation dialog with better styling
   document.getElementById('confirmMsg').innerHTML = `
     <div style="text-align:center;padding:1rem 0 0.5rem 0;">
@@ -1810,11 +1816,12 @@ async function removeFavorite(anime, favoriteId) {
         Remove from ${esc(favoritesName())}?
       </div>
       <div style="color:var(--text);font-size:0.95rem;margin-bottom:0.5rem;">
-        <strong>"${anime.russianName}"</strong>
+        <strong>"${esc(anime.russianName)}"</strong>
       </div>
       <div style="color:var(--muted);font-size:0.85rem;line-height:1.5;max-width:320px;margin:0 auto;">
-        This will only remove it from ${esc(favoritesName())}.<br>
-        It will still exist in ${esc(tabOf(anime.status).name)}.
+        ${home
+          ? `This will only remove it from ${esc(favoritesName())}.<br>It will still exist in ${esc(tabOf(home.status).name)}.`
+          : 'It is not in any other tab, so this deletes it.'}
       </div>
     </div>
   `;
@@ -1830,9 +1837,12 @@ async function removeFavorite(anime, favoriteId) {
       
       showToast(`Removed from ${favoritesName()}!`, 'success');
       
-      // Reload the button state
-      const currentAnime = await api('GET', `/api/anime/${S.detailId}`);
-      await updateFavoriteButton(currentAnime);
+      if (S.detailId === favoriteId) {
+        closeModal('detailModal');   // it showed the entry that was just removed
+      } else {
+        // Reload the button state
+        await updateFavoriteButton(await api('GET', `/api/anime/${S.detailId}`));
+      }
       await loadCounts();
       
       // Refresh list if we're in Favorites tab

@@ -137,6 +137,15 @@ try {
     const page = await json('GET', '/api/anime?category=READING&status=DROPPED');
     assert.deepEqual(page.content.map(a => a.russianName), ['Moved']);
   });
+  await step('turns a tab named Favorites into real favorites', async () => {
+    const tabs = (await json('GET', '/api/tabs')).READING;
+    const saved = await json('PUT', '/api/tabs?category=READING', { tabs: [...tabs, { name: 'Favorites', color: '#FFD60A' }] });
+    assert.equal(saved.at(-1).code, 'FAVORITE');
+    await json('POST', '/api/anime', { category: 'READING', status: 'FAVORITE', russianName: 'Moved' });
+    await json('PUT', '/api/tabs?category=READING', { tabs, removed: { FAVORITE: 'WATCHING' } });
+    const counts = await json('GET', '/api/anime/counts?category=READING');
+    assert.deepEqual([counts.DROPPED, counts.WATCHING, counts.FAVORITE ?? 0], [1, 0, 0], 'removing Favorites must delete only the copy');
+  });
   await step('exits cleanly', exit);
   await step('keeps the database in its own folder', async () => assert.ok(existsSync(join(work, 'data', 'animedb.mv.db'))));
   await step('starts again with everything still there', async () => { await start(); await checkSaved(); await checkTabs(); });

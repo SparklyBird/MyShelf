@@ -12,8 +12,8 @@ const tabOf = code => tabs().find(t => t.code === code) || { code, name: code, c
 // "leftover" tabs do not belong to this tracker, they only keep old titles reachable
 const inCategory = code => tabs().some(t => t.code === code && !t.leftover);
 const assignable = () => tabs().filter(t => !t.leftover && t.code !== 'FAVORITE').map(t => t.code);
-// "Favorites" reads better in sentences, unless the tab was renamed
-const favoritesRenamed = () => { const t = tabOf('FAVORITE'); return !!t.defaultName && t.name !== t.defaultName; };
+// "Favorites" reads better in sentences than "Favorite", unless the tab has a name of its own
+const favoritesRenamed = () => !/^favou?rites?$/i.test(tabOf('FAVORITE').name);
 const favoritesName = () => favoritesRenamed() ? tabOf('FAVORITE').name : 'Favorites';
 
 const ownTabs = () => tabs().filter(t => !t.leftover);
@@ -248,7 +248,9 @@ function openTabForm(anchor, t) {
     }
     if (tabPopup?.box === form) closeTabPopup();
     if (t) return;
-    switchTab(ownTabs().at(-1).code);
+    const added = ownTabs().at(-1);
+    switchTab(added.code);
+    if (added.code === 'FAVORITE') showToast(`Open a title and press “☆ Add to ${favoritesName()}”`, 'success');
     document.getElementById('tabAddBtn').scrollIntoView({ block: 'nearest', inline: 'nearest' });
   };
   openTabPopup(anchor, form);
@@ -265,7 +267,8 @@ function openTabRemoval(tab, t) {
   const remove = make('button', 'btn-danger', { type: 'button', textContent: 'Remove' });
   const box = make('div', 'tab-popup tab-form', {}, make('strong', '', { textContent: `Remove “${t.name}”?` }));
   // titles hidden by the 18+ filter are not counted, so the choice stays visible while the filter is on
-  if (count || S.hideAdult) box.append(make('label', '', {}, count ? `Move ${count} ${count === 1 ? 'title' : 'titles'} to` : 'Move hidden titles to', select));
+  if (t.code === 'FAVORITE') box.append(make('p', '', { textContent: `Titles stay in their own tabs. Any that are only here move to “${targets[0].name}”.` }));
+  else if (count || S.hideAdult) box.append(make('label', '', {}, count ? `Move ${count} ${count === 1 ? 'title' : 'titles'} to` : 'Move hidden titles to', select));
   box.append(error, make('div', 'tab-form-buttons', {},
     make('button', 'btn-ghost', { type: 'button', textContent: 'Cancel', onclick: closeTabPopup }), remove));
   remove.onclick = async () => {

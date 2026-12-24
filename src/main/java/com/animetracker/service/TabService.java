@@ -2,6 +2,7 @@ package com.animetracker.service;
 
 import com.animetracker.dto.TabDto;
 import com.animetracker.dto.TabsRequest;
+import com.animetracker.model.Anime;
 import com.animetracker.model.AnimeStatus;
 import com.animetracker.model.Category;
 import com.animetracker.model.TrackerTab;
@@ -43,6 +44,8 @@ public class TabService {
             Map.entry("will read", AnimeStatus.WILL_WATCH), Map.entry("plan to watch", AnimeStatus.WILL_WATCH),
             Map.entry("watched", AnimeStatus.WATCHED), Map.entry("finished", AnimeStatus.WATCHED),
             Map.entry("favorite", AnimeStatus.FAVORITE), Map.entry("favorites", AnimeStatus.FAVORITE),
+            Map.entry("favourite", AnimeStatus.FAVORITE), Map.entry("favourites", AnimeStatus.FAVORITE),
+            Map.entry("избранное", AnimeStatus.FAVORITE),
             Map.entry("dropped", AnimeStatus.DROPPED), Map.entry("axed", AnimeStatus.AXED));
 
     private final TrackerTabRepository tabRepository;
@@ -113,8 +116,10 @@ public class TabService {
         List<TabDto> wanted = request.getTabs() == null ? List.of() : request.getTabs();
         Map<String, String> removed = request.getRemoved() == null ? Map.of() : request.getRemoved();
         check(current, wanted, removed);
+        String favorites = findNewFavorites(category, current, wanted);
 
         removed.forEach((code, target) -> {
+            if (AnimeStatus.FAVORITE.equals(code)) deleteFavoriteCopies(category);
             int moved = animeRepository.moveTitles(category, code, target);
             log.info("Tab {} of {} removed, {} titles moved to {}", code, category, moved, target);
         });
@@ -128,14 +133,54 @@ public class TabService {
                 .mapToInt(c -> Integer.parseInt(c.substring(ADDED.length()))).max().orElse(0);
         for (int i = 0; i < wanted.size(); i++) {
             TabDto tab = wanted.get(i);
-            String code = tab.getCode() == null ? ADDED + ++number : tab.getCode();
+            boolean becomesFavorites = favorites != null && isFavorites(tab.getName());
+            String code = tab.getCode() != null ? tab.getCode() : becomesFavorites ? AnimeStatus.FAVORITE : ADDED + ++number;
             TrackerTab row = rows.computeIfAbsent(code, c -> new TrackerTab(category, c, null, null, 0));
+            if (becomesFavorites) row.setCode(AnimeStatus.FAVORITE);
             row.setName(tab.getName().trim());
             row.setColor(tab.getColor().toUpperCase(Locale.ROOT));
             row.setSortOrder(i);
             tabRepository.save(row);
         }
         return tabs(category);
+    }
+
+    // A tab named "Favorites" is more than a name: it gets the "Add to Favorites" button and holds copies,
+    // like the built-in one in other trackers. All of that depends on its code.
+
+    private static boolean isFavorites(String name) {
+        return AnimeStatus.FAVORITE.equals(KNOWN_NAMES.get(name.trim().toLowerCase(Locale.ROOT)));
+    }
+
+    /** The name of the tab that becomes the Favorites of this tracker now, or null. */
+    private String findNewFavorites(Category category, Map<String, TabDto> current, List<TabDto> wanted) {
+        TabDto existing = current.get(AnimeStatus.FAVORITE);
+        String found = null;
+        for (TabDto tab : wanted) {
+            if (!isFavorites(tab.getName()) || AnimeStatus.FAVORITE.equals(tab.getCode())) continue;
+            TabDto before = tab.getCode() == null ? null : current.get(tab.getCode());
+            boolean named = before == null || !isFavorites(before.getName());   // now, not in an earlier version
+            if (existing != null || found != null) {
+                if (named) fail("This tracker already has a tab for favorites: \"" + (existing != null ? existing.getName() : found) + "\"");
+            } else if (before != null && before.isBuiltIn()) {
+                if (named) fail("This tab is built in. Add a new tab for favorites instead");
+            } else if (before != null && animeRepository.countByCategoryAndStatus(category, before.getCode()) > 0) {
+                if (named) fail("Favorites holds copies of titles from other tabs. Add a new tab for it, this one has titles of its own");
+            } else {
+                found = tab.getName().trim();
+            }
+        }
+        return found;
+    }
+
+    /** Titles stay in their own tabs. A title that is only in Favorites is not a copy and is left for the target tab. */
+    private void deleteFavoriteCopies(Category category) {
+        List<Anime> copies = animeRepository.findByCategoryAndStatusOrderByIdDesc(category, AnimeStatus.FAVORITE).stream()
+                .filter(copy -> animeRepository.findByCategoryAndRussianNameIgnoreCase(category, copy.getRussianName()).stream()
+                        .anyMatch(title -> !AnimeStatus.FAVORITE.equals(title.getStatus())))
+                .collect(Collectors.toList());
+        animeRepository.deleteAll(copies);
+        log.info("Favorites of {} removed with {} copies", category, copies.size());
     }
 
     private static void check(Map<String, TabDto> current, List<TabDto> wanted, Map<String, String> removed) {
@@ -188,19 +233,22 @@ public class TabService {
         for (TabDto tab : tabs) if (tab.getCode().equals(value) && !value.startsWith(ADDED)) return value;
         for (TabDto tab : tabs) if (tab.getName().equalsIgnoreCase(value)) return tab.getCode();
         String known = KNOWN_NAMES.get(value.toLowerCase(Locale.ROOT));
-        if (known != null) return known;
-
         List<TabDto> own = tabs.stream().filter(t -> !t.isLeftover()).collect(Collectors.toList());
+        boolean newFavorites = AnimeStatus.FAVORITE.equals(known) && own.size() < MAX_TABS
+                && own.stream().noneMatch(t -> t.getCode().equals(AnimeStatus.FAVORITE) || isFavorites(t.getName()));
+        if (known != null && !newFavorites) return known;
+        String name = AnimeStatus.FAVORITE.equals(value) ? "Favorites" : value;   // a code, not a name
+
         if (own.size() >= MAX_TABS || value.length() > MAX_NAME || value.chars().anyMatch(Character::isISOControl)) return fallback;
         Set<String> used = own.stream().map(TabDto::getColor).collect(Collectors.toSet());
         String color = NEW_COLORS[own.size() % NEW_COLORS.length];
         for (String c : NEW_COLORS) if (!used.contains(c)) { color = c; break; }
         TabsRequest request = new TabsRequest();
-        own.add(new TabDto(null, value, color, null, null, false));
+        own.add(new TabDto(null, name, color, null, null, false));
         request.setTabs(own);
         save(category, request);
         TrackerTab row = tabRepository.findByCategoryOrderBySortOrder(category).stream()
-                .filter(t -> t.getName().equals(value)).findFirst().orElseThrow();
+                .filter(t -> t.getName().equals(name)).findFirst().orElseThrow();
         added.add(row);
         return row.getCode();
     }

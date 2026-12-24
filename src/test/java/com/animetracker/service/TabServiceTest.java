@@ -2,6 +2,7 @@ package com.animetracker.service;
 
 import com.animetracker.dto.TabDto;
 import com.animetracker.dto.TabsRequest;
+import com.animetracker.model.Anime;
 import com.animetracker.model.AnimeStatus;
 import com.animetracker.model.Category;
 import com.animetracker.model.TrackerTab;
@@ -150,14 +151,102 @@ class TabServiceTest {
         assertThat(last.isLeftover()).isTrue();
     }
 
+    @Test
+    void aTabNamedFavoritesWorksLikeTheBuiltInOne() {
+        for (String name : List.of("Favorites", "favorite", "FAVOURITES", "Избранное")) {
+            rows.clear();
+            List<TabDto> saved = tabs.save(Category.READING, request(with(tabs.tabs(Category.READING), added(name)), Map.of()));
+
+            assertThat(saved.get(5).getCode()).isEqualTo(AnimeStatus.FAVORITE);
+            assertThat(saved.get(5).getName()).isEqualTo(name);
+            assertThat(saved.get(5).isBuiltIn()).isFalse();   // so it can be removed again
+            assertThat(saved.get(5).isLeftover()).isFalse();
+        }
+        rejectedIn(Category.READING, "already has", with(tabs.tabs(Category.READING), added("Favorite")), Map.of());
+        rejected("already has a tab for favorites: \"Favorite\"", with(tabs.tabs(Category.ANIME), added("Favorites")), Map.of());
+    }
+
+    @Test
+    void renamingAnAddedTabToFavorites_worksOnlyWhileItIsEmpty() {
+        tabs.save(Category.READING, request(with(tabs.tabs(Category.READING), added("Best")), Map.of()));
+        List<TabDto> renamed = tabs.tabs(Category.READING);
+        renamed.get(5).setName("Favorites");
+
+        when(animeRepository.countByCategoryAndStatus(Category.READING, "TAB_1")).thenReturn(3L, 0L);
+        rejectedIn(Category.READING, "holds copies", renamed, Map.of());
+
+        assertThat(tabs.save(Category.READING, request(renamed, Map.of())).get(5).getCode()).isEqualTo(AnimeStatus.FAVORITE);
+        assertThat(rows).hasSize(6);
+
+        List<TabDto> builtIn = tabs.tabs(Category.SCREEN);
+        builtIn.get(0).setName("Favorites");
+        rejectedIn(Category.SCREEN, "already has", builtIn, Map.of());
+    }
+
+    @Test
+    void anOrdinaryTabNamedFavoritesBefore_isUpgradedOnceItIsEmpty() {
+        rows.add(new TrackerTab(Category.READING, "TAB_1", "Favorites", "#A78BFA", 9));
+        rows.add(new TrackerTab(Category.ANIME, "TAB_1", "Favorites", "#A78BFA", 9));   // next to the built-in one
+
+        when(animeRepository.countByCategoryAndStatus(Category.READING, "TAB_1")).thenReturn(2L, 0L);
+        assertThat(codes(tabs.save(Category.READING, request(tabs.tabs(Category.READING), Map.of())))).contains("TAB_1");
+        assertThat(codes(tabs.save(Category.READING, request(tabs.tabs(Category.READING), Map.of())))).contains("FAVORITE").doesNotContain("TAB_1");
+        assertThat(codes(tabs.save(Category.ANIME, request(tabs.tabs(Category.ANIME), Map.of())))).contains("FAVORITE", "TAB_1");
+    }
+
+    @Test
+    void removingFavorites_deletesOnlyCopies() {
+        tabs.save(Category.READING, request(with(tabs.tabs(Category.READING), added("Favorites")), Map.of()));
+        Anime title = title(1L, "Tower", AnimeStatus.WATCHED), copy = title(2L, "Tower", AnimeStatus.FAVORITE), only = title(3L, "Alone", AnimeStatus.FAVORITE);
+        when(animeRepository.findByCategoryAndStatusOrderByIdDesc(Category.READING, AnimeStatus.FAVORITE)).thenReturn(List.of(only, copy));
+        when(animeRepository.findByCategoryAndRussianNameIgnoreCase(any(), any()))
+                .thenAnswer(call -> "Tower".equals(call.getArgument(1)) ? List.of(title, copy) : List.of(only));
+
+        tabs.save(Category.READING, request(tabs.tabs(Category.READING).subList(0, 5), Map.of(AnimeStatus.FAVORITE, AnimeStatus.WATCHING)));
+
+        verify(animeRepository).deleteAll(List.of(copy));
+        verify(animeRepository).moveTitles(Category.READING, AnimeStatus.FAVORITE, AnimeStatus.WATCHING);
+        assertThat(names(Category.READING)).doesNotContain("Favorites");
+    }
+
+    @Test
+    void importsBringFavoritesToATrackerWithoutThem() {
+        List<TrackerTab> created = new ArrayList<>();
+
+        assertThat(tabs.codeFor(Category.READING, "FAVORITE", "x", created)).isEqualTo(AnimeStatus.FAVORITE);
+        assertThat(tabs.codeFor(Category.READING, "Favorites", "x", created)).isEqualTo(AnimeStatus.FAVORITE);
+        assertThat(tabs.codeFor(Category.ANIME, "Favorites", "x", created)).isEqualTo(AnimeStatus.FAVORITE);
+
+        assertThat(created).extracting(TrackerTab::getName).containsExactly("Favorites");
+        assertThat(names(Category.READING)).endsWith("Favorites").hasSize(6);
+        assertThat(names(Category.ANIME)).hasSize(5);
+    }
+
     // ─── helpers ──────────────────────────────────────────
+
+    private static List<String> codes(List<TabDto> tabs) {
+        return tabs.stream().map(TabDto::getCode).collect(Collectors.toList());
+    }
+
+    private static Anime title(Long id, String name, String status) {
+        Anime anime = new Anime();
+        anime.setId(id);
+        anime.setRussianName(name);
+        anime.setStatus(status);
+        anime.setCategory(Category.READING);
+        return anime;
+    }
 
     private List<String> names(Category category) {
         return tabs.tabs(category).stream().map(TabDto::getName).collect(Collectors.toList());
     }
 
     private void rejected(String message, List<TabDto> wanted, Map<String, String> removed) {
-        assertThatThrownBy(() -> tabs.save(Category.ANIME, request(wanted, removed)))
+        rejectedIn(Category.ANIME, message, wanted, removed);
+    }
+
+    private void rejectedIn(Category category, String message, List<TabDto> wanted, Map<String, String> removed) {
+        assertThatThrownBy(() -> tabs.save(category, request(wanted, removed)))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining(message);
     }
 
