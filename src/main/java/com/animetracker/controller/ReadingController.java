@@ -2,13 +2,13 @@ package com.animetracker.controller;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -32,18 +32,15 @@ public class ReadingController {
     private static final Pattern COVER_FILE =
             Pattern.compile("[\\w-]+\\.(jpg|jpeg|png|gif|webp)(\\.(256|512)\\.jpg)?", Pattern.CASE_INSENSITIVE);
 
-    private final RestTemplate restTemplate = new RestTemplate(timeouts());
+    private final RestTemplate restTemplate = OutsideClient.create();
 
-    private static SimpleClientHttpRequestFactory timeouts() {
-        SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
-        factory.setConnectTimeout(5_000);
-        factory.setReadTimeout(15_000);
-        return factory;
-    }
+    @Value("${app.sources.anilist}")         private String anilist;
+    @Value("${app.sources.mangadex}")        private String mangadex;
+    @Value("${app.sources.mangadex-covers}") private String mangadexCovers;
 
     @GetMapping("/mangadex")
     public ResponseEntity<String> mangadex(@RequestParam String q) {
-        URI uri = UriComponentsBuilder.fromHttpUrl("https://api.mangadex.org/manga")
+        URI uri = UriComponentsBuilder.fromHttpUrl(mangadex + "/manga")
                 .queryParam("title", "{q}").queryParam("limit", 8)
                 .queryParam("includes[]", "cover_art")
                 .queryParam("contentRating[]", "safe", "suggestive", "erotica", "pornographic")
@@ -57,7 +54,7 @@ public class ReadingController {
         if (!MANGA_ID.matcher(mangaId).matches()) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
         }
-        return get("MangaDex", UriComponentsBuilder.fromHttpUrl("https://api.mangadex.org/cover")
+        return get("MangaDex", UriComponentsBuilder.fromHttpUrl(mangadex + "/cover")
                 .queryParam("manga[]", "{id}").queryParam("limit", 100).queryParam("order[volume]", "asc")
                 .encode().buildAndExpand(mangaId).toUri());
     }
@@ -70,7 +67,7 @@ public class ReadingController {
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
         try {
-            return ResponseEntity.ok(restTemplate.postForObject("https://graphql.anilist.co",
+            return ResponseEntity.ok(restTemplate.postForObject(anilist,
                     new HttpEntity<>(Map.of("query", query, "variables", Map.of("search", q)), headers),
                     String.class));
         } catch (Exception e) {
@@ -91,7 +88,7 @@ public class ReadingController {
         headers.set("User-Agent", "AnimeTracker/1.0");
         try {
             ResponseEntity<byte[]> image = restTemplate.exchange(
-                    URI.create("https://uploads.mangadex.org/covers/" + mangaId + "/" + file),
+                    URI.create(mangadexCovers + "/" + mangaId + "/" + file),
                     HttpMethod.GET, new HttpEntity<>(headers), byte[].class);
             MediaType type = image.getHeaders().getContentType();
             if (type == null || !"image".equals(type.getType())) {

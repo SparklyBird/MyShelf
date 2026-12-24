@@ -22,17 +22,19 @@ import org.springframework.web.util.UriComponentsBuilder;
 public class ScreenController {
 
     private static final Logger log = LoggerFactory.getLogger(ScreenController.class);
-    private static final String TMDB = "https://api.themoviedb.org/3";
 
-    private final RestTemplate restTemplate = new RestTemplate();
+    private final RestTemplate restTemplate = OutsideClient.create();
 
     /** Either the short "API Key" or the long "API Read Access Token" works. */
     @Value("${tmdb.api.key:}")
     private String apiKey;
 
+    @Value("${app.sources.tmdb}")
+    private String tmdb;
+
     @GetMapping("/search")
     public ResponseEntity<String> search(@RequestParam String q, @RequestParam(defaultValue = "ru") String lang) {
-        return get(UriComponentsBuilder.fromHttpUrl(TMDB + "/search/multi")
+        return get(UriComponentsBuilder.fromHttpUrl(tmdb + "/search/multi")
                 .queryParam("query", "{q}").queryParam("include_adult", false)
                 .queryParam("language", language(lang)), q);
     }
@@ -41,7 +43,7 @@ public class ScreenController {
     public ResponseEntity<String> details(@PathVariable String type, @PathVariable int id,
                                           @RequestParam(defaultValue = "ru") String lang) {
         String path = "tv".equals(type) ? "/tv/" : "/movie/";
-        return get(UriComponentsBuilder.fromHttpUrl(TMDB + path + id).queryParam("language", language(lang)));
+        return get(UriComponentsBuilder.fromHttpUrl(tmdb + path + id).queryParam("language", language(lang)));
     }
 
     private static String language(String lang) {
@@ -61,7 +63,7 @@ public class ScreenController {
         String path = "tv".equals(type) ? "/tv/" : "/movie/";
         String known = langs.matches("[a-z]{2}(,[a-z]{2}){0,4}") ? langs : "en";
         // "language" must stay out here: TMDB would use it to filter the posters
-        return get(UriComponentsBuilder.fromHttpUrl(TMDB + path + id + "/images")
+        return get(UriComponentsBuilder.fromHttpUrl(tmdb + path + id + "/images")
                 .queryParam("include_image_language", known + ",null"));
     }
 

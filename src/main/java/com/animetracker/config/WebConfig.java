@@ -15,8 +15,8 @@ public class WebConfig implements WebMvcConfigurer {
 
     @Override
     public void addResourceHandlers(ResourceHandlerRegistry registry) {
-        String absolutePath = Paths.get(uploadDir).toAbsolutePath().toUri().toString();
-        registry.addResourceHandler("/uploads/**")
-                .addResourceLocations(absolutePath);
+        String folder = Paths.get(uploadDir).toAbsolutePath().toUri().toString();
+        // on the very first start the folder does not exist yet, and then its address has no slash at the end
+        registry.addResourceHandler("/uploads/**").addResourceLocations(folder.endsWith("/") ? folder : folder + "/");
     }
 }

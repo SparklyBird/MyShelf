@@ -51,6 +51,7 @@ import java.util.stream.Collectors;
  *   <li>Indented "Label : value" lines belong to the title above them. Description
  *       text is indented by four spaces and may contain blank lines.</li>
  *   <li>Rule lines made of box-drawing characters or dashes are decoration.</li>
+ *   <li>A backslash in front of a title that looks like a header or a rule makes it a title again.</li>
  *   <li>An indented line that is not a known field is treated as a title, so a plain
  *       indented list of names still imports.</li>
  * </ul>
@@ -67,6 +68,7 @@ final class TxtFormat {
     private static final char STAR = '★';                    // ★
     private static final char HALF = '½';                    // ½
     private static final int LABEL_WIDTH = 11;                    // "Description"
+    private static final String ESCAPE = "\\";   // the line after it is a title, whatever it looks like
     private static final String FIELD_INDENT = "  ";
     private static final String TEXT_INDENT = "    ";
     private static final int TEXT_INDENT_WIDTH = 4;
@@ -114,7 +116,7 @@ final class TxtFormat {
 
     private static void entry(StringBuilder sb, AnimeResponse a) {
         String title = oneLine(a.getRussianName());
-        line(sb, title.isEmpty() ? "(untitled)" : title);
+        line(sb, title.isEmpty() ? "(untitled)" : looksLikeMarkup(title) ? ESCAPE + title : title);
 
         field(sb, a.getCategory() == null || a.getCategory() == Category.ANIME ? "Japanese" : "Original", orDash(oneLine(a.getJapaneseName())));
         field(sb, "Rating", ratingText(a.getRating()));
@@ -135,6 +137,11 @@ final class TxtFormat {
                 line(sb, textLine.isBlank() ? "" : TEXT_INDENT + textLine);
             }
         }
+    }
+
+    /** Titles like "# 1" or "***" would be read as a header or a rule. */
+    private static boolean looksLikeMarkup(String title) {
+        return title.startsWith(ESCAPE) || isRule(title) || title.matches("#(\\s.*)?");
     }
 
     private static void field(StringBuilder sb, String label, String value) {
@@ -180,7 +187,7 @@ final class TxtFormat {
     /** The status of the result is what the file says: a tab name, or null. */
     static List<AnimeRequest> parse(String content, Predicate<String> isTabName) {
         Parser parser = new Parser(isTabName);
-        for (String raw : content.split("\\R", -1)) {
+        for (String raw : content.split("\r\n|\r|\n", -1)) {   // other breaks can be part of a description
             parser.accept(raw);
         }
         parser.flush();
@@ -218,6 +225,7 @@ final class TxtFormat {
 
         private void topLevel(String trimmed) {
             flush();
+            if (trimmed.startsWith(ESCAPE) && trimmed.length() > 1) { startEntry(trimmed.substring(1)); return; }
             boolean underRule = afterRule;
             afterRule = isRule(trimmed);
             if (afterRule) return;

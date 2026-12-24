@@ -21,6 +21,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -80,6 +81,7 @@ public class TabService {
 
     /** Every request that writes a status goes through here. Built-in codes fit any tracker, see {@link #tabs}. */
     void requireTab(Category category, String status) {
+        if (status == null || status.isBlank()) fail("A title needs a tab");
         if (KNOWN_NAMES.containsValue(status)) return;
         if (tabs(category).stream().noneMatch(t -> t.getCode().equals(status))) {
             throw new IllegalArgumentException("There is no tab " + status);
@@ -113,7 +115,8 @@ public class TabService {
     public List<TabDto> save(Category category, TabsRequest request) {
         Map<String, TabDto> current = tabs(category).stream().filter(t -> !t.isLeftover())
                 .collect(Collectors.toMap(TabDto::getCode, t -> t, (a, b) -> a, LinkedHashMap::new));
-        List<TabDto> wanted = request.getTabs() == null ? List.of() : request.getTabs();
+        List<TabDto> wanted = request.getTabs() == null ? List.of()
+                : request.getTabs().stream().filter(Objects::nonNull).collect(Collectors.toList());
         Map<String, String> removed = request.getRemoved() == null ? Map.of() : request.getRemoved();
         check(current, wanted, removed);
         String favorites = findNewFavorites(category, current, wanted);

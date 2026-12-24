@@ -2,6 +2,7 @@ package com.animetracker.controller;
 
 import com.animetracker.dto.AnimeRequest;
 import com.animetracker.dto.AnimeResponse;
+import com.animetracker.dto.ListOptions;
 import com.animetracker.model.Category;
 import com.animetracker.service.AnimeService;
 import lombok.RequiredArgsConstructor;
@@ -40,22 +41,21 @@ public class AnimeController {
     public ResponseEntity<Map<String, Object>> getByStatus(
             @RequestParam String status,
             @RequestParam(defaultValue = "ANIME") Category category,
-            @RequestParam(defaultValue = "false") boolean hideAdult,
-            @RequestParam(required = false) String kind,
+            ListOptions options,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "50") int size) {
         log.info("GET /api/anime?status={}&page={}&size={}", status, page, size);
-        var result = animeService.getByStatusPaged(category, status, hideAdult, kind, page, size);
-        return ResponseEntity.ok(result);
+        return ResponseEntity.ok(animeService.getByStatusPaged(category, status, options, page, size));
     }
 
     @GetMapping("/search")
     public ResponseEntity<List<AnimeResponse>> search(
             @RequestParam String q,
             @RequestParam(required = false) String status,
-            @RequestParam(defaultValue = "ANIME") Category category) {
+            @RequestParam(defaultValue = "ANIME") Category category,
+            ListOptions options) {
         log.info("GET /api/anime/search q={} status={}", q, status);
-        return ResponseEntity.ok(animeService.searchAnime(category, q, status));
+        return ResponseEntity.ok(animeService.searchAnime(category, q, status, options));
     }
 
     @GetMapping("/counts")
@@ -127,9 +127,6 @@ public class AnimeController {
             @RequestParam(defaultValue = "ANIME") Category category)
             throws IOException {
         log.info("POST /api/anime/import - {} ({} bytes)", file.getOriginalFilename(), file.getSize());
-        if (file.isEmpty()) {
-            return ResponseEntity.badRequest().build();
-        }
         return ResponseEntity.ok(animeService.importFile(file, category));
     }
 
@@ -155,12 +152,8 @@ public class AnimeController {
 
     @PutMapping("/{id}/poster")
     public ResponseEntity<AnimeResponse> setPoster(@PathVariable Long id, @RequestBody Map<String, String> body) {
-        String imagePath = body.get("imagePath");
-        if (imagePath == null || imagePath.length() > 500 || !imagePath.matches("(https?://|/uploads/)\\S+")) {
-            return ResponseEntity.badRequest().build();
-        }
         log.info("PUT /api/anime/{}/poster", id);
-        return ResponseEntity.ok(animeService.setPoster(id, imagePath));
+        return ResponseEntity.ok(animeService.setPoster(id, body.get("imagePath")));
     }
 
     @DeleteMapping("/{id}")

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title>Anime Tracker</title>
   <link rel="icon" href="/favicon.ico"/>
-  <link rel="stylesheet" href="/css/style.css?v=55"/>
+  <link rel="stylesheet" href="/css/style.css?v=56"/>
 </head>
 <body>
 
@@ -32,7 +32,7 @@
     <button id="langBtn" class="btn-lang" title="Languages" aria-label="Languages" onclick="openLanguages()">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4.2" ry="9.5"/><path d="M2.5 12h19M4 7h16M4 17h16"/></svg>
     </button>
-    <button id="addBtn" class="btn-primary">＋ Add Title</button>
+    <button id="addBtn" class="btn-primary" aria-label="Add Title">＋<span>&nbsp;Add Title</span></button>
     <button id="exitBtn" class="btn-primary" style="margin-left:.6rem;">Exit</button>
   </div>
 </header>
@@ -81,7 +81,7 @@
     <button id="filterToggleBtn" class="btn-filter" onclick="toggleFilter()">
       <span id="filterIcon">⚙</span> Filters <span id="filterActiveDot" class="filter-active-dot hidden"></span>
     </button>
-    <button id="noImageBtn" class="btn-filter" onclick="toggleNoImageFilter()" title="Show only anime without poster">No image</button>
+    <button id="noImageBtn" class="btn-filter" onclick="toggleNoImageFilter()" title="Show only titles without a poster">No image</button>
   </div>
 </div>
 
@@ -115,12 +115,12 @@
       <div class="year-range-row">
         <div class="year-input-wrap">
           <label data-t="from"></label>
-          <input type="number" id="filterYearFrom" min="1960" max="2030" value="1960" placeholder="1960"/>
+          <input type="number" id="filterYearFrom" min="1800" max="2100" placeholder="1960"/>
         </div>
         <span class="year-dash">—</span>
         <div class="year-input-wrap">
           <label data-t="to"></label>
-          <input type="number" id="filterYearTo" min="1960" max="2030" value="2030" placeholder="2030"/>
+          <input type="number" id="filterYearTo" min="1800" max="2100" placeholder="2030"/>
         </div>
       </div>
     </div>
@@ -195,7 +195,7 @@
             </div>
             <div>
               <label>Year</label>
-              <input id="fYear" type="number" placeholder="2024" min="1960" max="2035"/>
+              <input id="fYear" type="number" placeholder="2024" min="1800" max="2100"/>
             </div>
           </div>
           <div class="field-row hidden" id="kindRow">
@@ -218,9 +218,8 @@
             </div>
           </div>
           <div class="field-row">
-            <label>Your Rating <small style="color:var(--muted);">(click left/right half of star)</small></label>
+            <label>Your Rating <small style="color:var(--muted);">(left or right half of a star, again to remove)</small></label>
             <div id="formStars" class="stars-interactive"></div>
-            <input id="fRating" type="hidden" value="0"/>
           </div>
         </div>
       </div>
@@ -237,8 +236,8 @@
         </div>
       </div>
       <div class="modal-footer">
-        <button class="btn-ghost" onclick="closeModal('editModal')">Cancel</button>
-        <button class="btn-primary" onclick="saveAnime()">Save</button>
+        <button class="btn-ghost" id="formCancel">Cancel</button>
+        <button class="btn-primary" id="formSave">Save</button>
       </div>
     </div>
 
@@ -268,9 +267,6 @@
           <img id="detailImg" src="" alt="poster" class="detail-poster"/>
           <button type="button" class="poster-btn" title="Change poster" onclick="openPosterPicker(this,S.detailId)">＋<span> Choose poster</span></button>
         </div>
-        <div id="detailMalScore" class="mal-score hidden">
-          <span>⭐ MAL Score</span><strong id="detailMalScoreVal"></strong>
-        </div>
         <div class="detail-move" id="detailMoveWrap">
           <label>Move to section</label>
           <select id="detailMoveSelect"></select>
@@ -290,7 +286,6 @@
         <div id="detailStars" class="detail-stars"></div>
         <div id="detailGenres" class="detail-genres"></div>
         <p id="detailSynopsis" class="detail-synopsis"></p>
-        <div id="malPickerWrap" class="mal-picker-wrap hidden"></div>
         <div class="detail-actions">
           <button class="btn-primary" id="detailEditBtn">✎ Edit</button>
           <button class="btn-danger" id="detailDeleteBtn">🗑 Delete</button>
@@ -371,9 +366,9 @@
 
 <div id="toast" class="toast hidden"></div>
 
-<script src="/js/lang.js?v=2"></script>
+<script src="/js/lang.js?v=3"></script>
 <script src="/js/tabs.js?v=3"></script>
-<script src="/js/app.js?v=66"></script>
-<script src="/js/posters.js?v=3"></script>
+<script src="/js/app.js?v=67"></script>
+<script src="/js/posters.js?v=4"></script>
 </body>
 </html>

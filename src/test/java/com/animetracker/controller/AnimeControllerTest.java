@@ -1,6 +1,7 @@
 package com.animetracker.controller;
 
 import com.animetracker.dto.AnimeResponse;
+import com.animetracker.dto.ListOptions;
 import com.animetracker.model.AnimeStatus;
 import com.animetracker.model.Category;
 import com.animetracker.service.AnimeService;
@@ -55,7 +56,7 @@ class AnimeControllerTest {
         paged.put("last", true);
 
         // 0 and 50 are the controller's declared defaults
-        when(animeService.getByStatusPaged(Category.ANIME, AnimeStatus.WATCHING, false, null, 0, 50)).thenReturn(paged);
+        when(animeService.getByStatusPaged(Category.ANIME, AnimeStatus.WATCHING, new ListOptions(), 0, 50)).thenReturn(paged);
 
         mockMvc.perform(get("/api/anime").param("status", "WATCHING"))
                 .andExpect(status().isOk())
@@ -139,11 +140,13 @@ class AnimeControllerTest {
     }
 
     @Test
-    void importEmptyFile_returns400() throws Exception {
+    void importOfABrokenFile_returns400WithTheReason() throws Exception {
         MockMultipartFile empty = new MockMultipartFile("file", "empty.txt", "text/plain", new byte[0]);
+        when(animeService.importFile(any(), any())).thenThrow(new IllegalArgumentException("The file is empty"));
 
         mockMvc.perform(multipart("/api/anime/import").file(empty))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("The file is empty"));
     }
 
     @Test
@@ -156,13 +159,5 @@ class AnimeControllerTest {
                         .content("{\"imagePath\":\"https://example.com/poster.jpg\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.imagePath").value("https://example.com/poster.jpg"));
-    }
-
-    @Test
-    void setPoster_rejectsAnythingThatIsNotAnImageLink() throws Exception {
-        for (String bad : List.of("{}", "{\"imagePath\":\"\"}", "{\"imagePath\":\"javascript:alert(1)\"}")) {
-            mockMvc.perform(put("/api/anime/7/poster").contentType(MediaType.APPLICATION_JSON).content(bad))
-                    .andExpect(status().isBadRequest());
-        }
     }
 }

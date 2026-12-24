@@ -3,7 +3,8 @@
 // Usage (after "mvn package"): node .github/smoke-test.mjs
 import { spawn } from 'node:child_process';
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { connect } from 'node:net';
+import { networkInterfaces, tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import assert from 'node:assert/strict';
 
@@ -31,16 +32,19 @@ async function start(...options) {
   throw new Error('The app did not start within 90 seconds');
 }
 
+// A timer that is not needed any more must not keep this script running
+const tooLate = ms => new Promise(r => setTimeout(r, ms, 'timeout').unref());
+
 async function exit() {
   await call('POST', '/api/system/shutdown');
-  const code = await Promise.race([app.closed, new Promise(r => setTimeout(r, 30000, 'timeout'))]);
+  const code = await Promise.race([app.closed, tooLate(30_000)]);
   assert.equal(code, 0, `Exit button: expected code 0, got ${code}`);
 }
 
 // The app must stop by itself. Returns the reason it left for the user.
 async function refuses(...options) {
   launch(...options);
-  const code = await Promise.race([app.closed, new Promise(r => setTimeout(r, 90000, 'timeout'))]);
+  const code = await Promise.race([app.closed, tooLate(90_000)]);
   assert.equal(code, 1, `The app should have refused to start, got ${code}`);
   return readFileSync(join(work, 'backups', 'problem.txt'), 'utf8');
 }
@@ -51,6 +55,12 @@ async function call(method, path, body) {
   return res;
 }
 const json = async (...args) => (await call(...args)).json();
+
+const answers = (host, port) => new Promise(done => {
+  const socket = connect({ host, port, timeout: 5000 });
+  const end = result => { socket.destroy(); done(result); };
+  socket.once('connect', () => end(true)).once('error', () => end(false)).once('timeout', () => end(false));
+});
 
 async function step(name, run) {
   await run();
@@ -89,6 +99,17 @@ try {
     const files = [...html.matchAll(/(?:src|href)="(\/(?:js|css)\/[^"]+)"/g)].map(m => m[1]);
     assert.ok(files.length >= 3, `Expected scripts and styles, found ${files}`);
     for (const file of [...files, '/genres.json']) await call('GET', file);
+  });
+  await step('can be reached from this computer only', async () => {
+    const addresses = Object.values(networkInterfaces()).flat();
+    const others = addresses.filter(a => !a.internal && a.family === 'IPv4').map(a => a.address);
+    assert.ok(others.length, 'This computer is in no network, so there is nothing to check');
+    const database = readFileSync(join(work, 'data', 'animedb.lock.db'), 'utf8').match(/^server=.*:(\d+)/m)[1];
+    for (const port of [PORT, database]) {
+      assert.ok(await answers('127.0.0.1', port), `nobody answers on port ${port}`);
+      for (const address of others) assert.ok(!await answers(address, port), `port ${port} is open to the network at ${address}`);
+    }
+    if (addresses.some(a => a.address === '::1')) assert.ok(await answers('::1', PORT), 'localhost is slow on Windows without ::1');
   });
   await step('saves titles in all three trackers', async () => {
     let first;

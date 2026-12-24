@@ -86,19 +86,6 @@ class AnimeServiceTest {
     }
 
     @Test
-    void getByStatus_returnsMappedList() {
-        Anime a = Anime.builder().id(1L).russianName("Тест").status(AnimeStatus.FAVORITE).build();
-        AnimeResponse r = new AnimeResponse(); r.setId(1L);
-        when(animeRepository.findByCategoryAndStatusOrderByIdDesc(Category.ANIME, AnimeStatus.FAVORITE)).thenReturn(List.of(a));
-        when(animeMapper.toResponse(a)).thenReturn(r);
-
-        List<AnimeResponse> result = animeService.getByStatus(Category.ANIME, AnimeStatus.FAVORITE);
-
-        assertThat(result).hasSize(1);
-        assertThat(result.get(0).getId()).isEqualTo(1L);
-    }
-
-    @Test
     void setPoster_changesTheFavoritesCopyToo() {
         Anime main = Anime.builder().id(1L).russianName("Блич").status(AnimeStatus.WATCHED).category(Category.ANIME).build();
         Anime copy = Anime.builder().id(2L).russianName("Блич").status(AnimeStatus.FAVORITE).category(Category.ANIME).build();
@@ -213,9 +200,6 @@ class AnimeServiceTest {
                    + "\"Блич, часть 1\",\"Bleach\",\"FAVORITE\",\"4.5\",\"Экшен;Сёнэн\","
                    + "\"2004\",\"366\",\"12\",\"He said \"\"hi\"\"\",\"\"\r\n";
 
-        when(animeRepository.existsByCategoryAndRussianNameIgnoreCaseAndStatus(eq(Category.ANIME), anyString(), eq(AnimeStatus.FAVORITE)))
-                .thenReturn(false);
-
         AnimeRequest back = importAndCaptureSingle(csv, "backup.csv");
 
         assertThat(back.getRussianName()).isEqualTo("Блич, часть 1");
@@ -233,9 +217,6 @@ class AnimeServiceTest {
         MockMultipartFile file = new MockMultipartFile("file", "backup.txt", "text/plain",
                 txt.getBytes(StandardCharsets.UTF_8));
 
-        when(animeRepository.existsByCategoryAndRussianNameIgnoreCase(eq(Category.ANIME), anyString())).thenReturn(false);
-        when(animeRepository.existsByCategoryAndRussianNameIgnoreCaseAndStatus(eq(Category.ANIME), anyString(), eq(AnimeStatus.FAVORITE)))
-                .thenReturn(false);
         when(animeMapper.toEntity(any(AnimeRequest.class))).thenReturn(Anime.builder().build());
         when(animeRepository.saveAll(anyList())).thenAnswer(inv -> inv.getArgument(0));
 
@@ -258,7 +239,6 @@ class AnimeServiceTest {
         MockMultipartFile file = new MockMultipartFile("file", "list.txt", "text/plain",
                 "Наруто\n\n   Блич   \n".getBytes(StandardCharsets.UTF_8));
 
-        when(animeRepository.existsByCategoryAndRussianNameIgnoreCase(eq(Category.ANIME), anyString())).thenReturn(false);
         when(animeMapper.toEntity(any(AnimeRequest.class))).thenReturn(Anime.builder().build());
         when(animeRepository.saveAll(anyList())).thenAnswer(inv -> inv.getArgument(0));
 
@@ -279,8 +259,8 @@ class AnimeServiceTest {
                 "Наруто\nБлич\n".getBytes(StandardCharsets.UTF_8));
 
         // "Наруто" already exists, "Блич" does not
-        when(animeRepository.existsByCategoryAndRussianNameIgnoreCase(Category.ANIME, "Наруто")).thenReturn(true);
-        when(animeRepository.existsByCategoryAndRussianNameIgnoreCase(Category.ANIME, "Блич")).thenReturn(false);
+        when(animeRepository.findByCategory(Category.ANIME))
+                .thenReturn(List.of(Anime.builder().russianName("Наруто").status(AnimeStatus.WATCHED).build()));
         when(animeMapper.toEntity(any(AnimeRequest.class))).thenReturn(Anime.builder().build());
         when(animeRepository.saveAll(anyList())).thenAnswer(inv -> inv.getArgument(0));
 

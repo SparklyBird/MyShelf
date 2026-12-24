@@ -13,7 +13,7 @@ jobs:
   test:
     name: ${{ matrix.os }}, Java ${{ matrix.java }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -44,3 +44,16 @@ jobs:
       # Starts the built app on this OS, uses it over HTTP, restarts it and checks nothing got lost.
       - name: Run the app on this OS
         run: node .github/smoke-test.mjs
+      # Clicks through the page in Edge on Windows and in Chrome on Linux. The Java version makes no difference there.
+      - name: Test the page in a browser
+        if: runner.os != 'macOS' && matrix.java == '17'
+        working-directory: tests
+        run: npm ci && npx playwright test
+      - name: Keep pictures of failed page tests
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: page-tests-${{ runner.os }}
+          path: tests/results
+          if-no-files-found: ignore
+          retention-days: 7

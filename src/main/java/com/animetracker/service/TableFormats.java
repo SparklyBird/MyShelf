@@ -2,6 +2,7 @@ package com.animetracker.service;
 
 import com.animetracker.dto.AnimeResponse;
 import com.animetracker.dto.TabDto;
+import com.animetracker.model.Category;
 
 import javax.xml.stream.XMLInputFactory;
 import javax.xml.stream.XMLStreamConstants;
@@ -92,10 +93,11 @@ final class TableFormats {
             + "<Relationship Id=\"rId1\" Type=\"" + NS_REL + "/officeDocument\" Target=\"xl/workbook.xml\"/>"
             + "</Relationships>";
 
-    private static final String WORKBOOK = XML_DECL
-            + "<workbook xmlns=\"" + NS_MAIN + "\" xmlns:r=\"" + NS_REL + "\">"
-            + "<sheets><sheet name=\"Anime\" sheetId=\"1\" r:id=\"rId1\"/></sheets>"
-            + "</workbook>";
+    private static String workbook(Category category) {
+        String name = category == Category.READING ? "Reading" : category == Category.SCREEN ? "Movies &amp; Series" : "Anime";
+        return XML_DECL + "<workbook xmlns=\"" + NS_MAIN + "\" xmlns:r=\"" + NS_REL + "\">"
+                + "<sheets><sheet name=\"" + name + "\" sheetId=\"1\" r:id=\"rId1\"/></sheets></workbook>";
+    }
 
     private static final String WORKBOOK_RELS = XML_DECL
             + "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">"
@@ -159,12 +161,12 @@ final class TableFormats {
 
     // ─── XLSX write ───────────────────────────────────────────
 
-    static byte[] writeXlsx(List<AnimeResponse> all, List<TabDto> tabs) {
+    static byte[] writeXlsx(List<AnimeResponse> all, List<TabDto> tabs, Category category) {
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         try (ZipOutputStream zip = new ZipOutputStream(bytes, StandardCharsets.UTF_8)) {
             put(zip, "[Content_Types].xml", CONTENT_TYPES);
             put(zip, "_rels/.rels", ROOT_RELS);
-            put(zip, "xl/workbook.xml", WORKBOOK);
+            put(zip, "xl/workbook.xml", workbook(category));
             put(zip, "xl/_rels/workbook.xml.rels", WORKBOOK_RELS);
             put(zip, "xl/styles.xml", styles(tabs));
             put(zip, "xl/worksheets/sheet1.xml", sheet(all, tabs));
@@ -200,7 +202,7 @@ final class TableFormats {
         s.append("</cols><sheetData>");
 
         s.append("<row r=\"1\" ht=\"24\" customHeight=\"1\">");
-        boolean anime = all.stream().allMatch(a -> a.getCategory() == null || a.getCategory() == com.animetracker.model.Category.ANIME);
+        boolean anime = all.stream().allMatch(a -> a.getCategory() == null || a.getCategory() == Category.ANIME);
         for (int i = 0; i < HEADERS.length; i++) text(s, i, 1, i == 1 && !anime ? "Original title" : HEADERS[i], S_HEADER);
         s.append("</row>");
 
@@ -483,9 +485,9 @@ final class TableFormats {
         return index - 1;
     }
 
-    /** Friendly or legacy header names become the canonical names the row mapper expects. */
-    private static void canoniseHeader(List<List<String>> rows) {
-        if (rows.isEmpty()) return;
+    /** Friendly or legacy header names become the canonical names the row mapper expects. False if there is no header. */
+    static boolean canoniseHeader(List<List<String>> rows) {
+        if (rows.isEmpty()) return false;
         List<String> header = rows.get(0);
         Map<String, String> aliases = new HashMap<>();
         for (int i = 0; i < CANONICAL.length; i++) {
@@ -502,6 +504,7 @@ final class TableFormats {
             String canonical = aliases.get(simple(header.get(i)));
             if (canonical != null) header.set(i, canonical);
         }
+        return header.contains(CANONICAL[0]);
     }
 
     private static String simple(String name) {

@@ -1,5 +1,7 @@
 # ── Build output ──────────────────────────────────────────
 target/
+tests/node_modules/
+tests/results/
 *.class
 *.jar
 *.war

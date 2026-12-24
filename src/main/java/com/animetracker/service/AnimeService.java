@@ -2,6 +2,7 @@ package com.animetracker.service;
 
 import com.animetracker.dto.AnimeRequest;
 import com.animetracker.dto.AnimeResponse;
+import com.animetracker.dto.ListOptions;
 import com.animetracker.dto.TabDto;
 import com.animetracker.mapper.AnimeMapper;
 import com.animetracker.model.Anime;
@@ -9,29 +10,39 @@ import com.animetracker.model.AnimeStatus;
 import com.animetracker.model.Category;
 import com.animetracker.model.TrackerTab;
 import com.animetracker.repository.AnimeRepository;
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.io.IOException;
+import java.io.InputStream;
+import java.nio.ByteBuffer;
+import java.nio.charset.CharacterCodingException;
+import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
 @Service
@@ -48,36 +59,26 @@ public class AnimeService {
     @Value("${app.upload-dir:./uploads}")
     private String uploadDir;
 
+    /** One page of a tab. */
     @Transactional(readOnly = true)
-    public List<AnimeResponse> getByStatus(Category category, String status) {
-        log.debug("Fetching all anime by status: {}", status);
-        return animeRepository.findByCategoryAndStatusOrderByIdDesc(category, status)
-                .stream().map(animeMapper::toResponse).collect(Collectors.toList());
-    }
-
-    @Transactional(readOnly = true)
-    public java.util.Map<String, Object> getByStatusPaged(Category category, String status, boolean hideAdult,
-                                                          String kind, int page, int size) {
-        log.debug("Fetching anime by status={} page={} size={}", status, page, size);
-        org.springframework.data.domain.Pageable pageable =
-            org.springframework.data.domain.PageRequest.of(page, size);
-        org.springframework.data.domain.Page<AnimeResponse> result =
-            animeRepository.findPage(category, status, hideAdult, kind, pageable)
-                .map(animeMapper::toResponse);
-        java.util.Map<String, Object> response = new java.util.LinkedHashMap<>();
-        response.put("content", result.getContent());
-        response.put("page", result.getNumber());
-        response.put("totalPages", result.getTotalPages());
-        response.put("totalElements", result.getTotalElements());
-        response.put("last", result.isLast());
+    public Map<String, Object> getByStatusPaged(Category category, String status, ListOptions options, int page, int size) {
+        if (page < 0 || size < 1) throw new IllegalArgumentException("There is no such page");
+        List<Anime> titles = options.apply(animeRepository.findByCategoryAndStatusOrderByIdDesc(category, status));
+        long from = Math.min((long) page * size, titles.size());
+        long to = Math.min(from + size, titles.size());
+        Map<String, Object> response = new LinkedHashMap<>();
+        response.put("content", titles.subList((int) from, (int) to).stream().map(animeMapper::toResponse).collect(Collectors.toList()));
+        response.put("page", page);
+        response.put("totalPages", (titles.size() + size - 1) / size);
+        response.put("totalElements", titles.size());
+        response.put("last", to == titles.size());
         return response;
     }
 
     @Transactional(readOnly = true)
-    public List<AnimeResponse> searchAnime(Category category, String query, String status) {
-        log.debug("Searching anime query='{}' status={}", query, status);
-        List<Anime> results = animeRepository.search(category, query, status);
-        return results.stream().map(animeMapper::toResponse).collect(Collectors.toList());
+    public List<AnimeResponse> searchAnime(Category category, String query, String status, ListOptions options) {
+        return options.apply(animeRepository.search(category, query, status)).stream()
+                .map(animeMapper::toResponse).collect(Collectors.toList());
     }
 
     @Transactional(readOnly = true)
@@ -92,35 +93,39 @@ public class AnimeService {
         return counts;
     }
 
-    /** Like the 18+ mark, a poster is shared by the main entry and its Favorites copy. */
     @Transactional
     public AnimeResponse setPoster(Long id, String imagePath) {
-        Anime anime = findById(id);
-        anime.setImagePath(imagePath);
-        animeRepository.findByCategoryAndRussianNameIgnoreCase(anime.getCategory(), anime.getRussianName())
-                .forEach(copy -> copy.setImagePath(imagePath));
-        return animeMapper.toResponse(animeRepository.save(anime));
+        TitleRules.checkPoster(imagePath);
+        return change(findById(id), anime -> anime.setImagePath(imagePath));
     }
 
-    /** The 18+ mark belongs to the title, so the main entry and its Favorites copy change together. */
     @Transactional
     public AnimeResponse setAdult(Long id, boolean adult) {
-        Anime anime = findById(id);
-        anime.setAdult(adult);
-        animeRepository.findByCategoryAndRussianNameIgnoreCase(anime.getCategory(), anime.getRussianName())
-                .forEach(copy -> copy.setAdult(adult));
-        return animeMapper.toResponse(animeRepository.save(anime));
+        return change(findById(id), anime -> anime.setAdult(adult));
     }
 
+    /** Unlike the lists, this also says which entry is the same title in Favorites, or the title of a favorite. */
     @Transactional(readOnly = true)
     public AnimeResponse getById(Long id) {
-        return animeMapper.toResponse(findById(id));
+        Anime anime = findById(id);
+        AnimeResponse response = animeMapper.toResponse(anime);
+        pairOf(anime).stream().findFirst().ifPresent(pair -> {
+            response.setPairId(pair.getId());
+            response.setPairStatus(pair.getStatus());
+        });
+        return response;
     }
 
     @Transactional
     public AnimeResponse create(AnimeRequest animeRequest) {
         log.info("Creating anime: {}", animeRequest.getRussianName());
-        tabService.requireTab(categoryOf(animeRequest), animeRequest.getStatus());
+        TitleRules.check(animeRequest, new Anime());
+        Category category = categoryOf(animeRequest);
+        tabService.requireTab(category, animeRequest.getStatus());
+        if (AnimeStatus.FAVORITE.equals(animeRequest.getStatus())) {
+            List<Anime> favorites = entriesOf(category, animeRequest.getRussianName().trim(), animeRequest.getYear(), true);
+            if (!favorites.isEmpty()) return animeMapper.toResponse(favorites.get(0));   // a title is a favorite only once
+        }
         return animeMapper.toResponse(animeRepository.save(animeMapper.toEntity(animeRequest)));
     }
 
@@ -130,37 +135,16 @@ public class AnimeService {
         requests.stream().collect(Collectors.groupingBy(AnimeService::categoryOf,
                         Collectors.mapping(r -> String.valueOf(r.getStatus()), Collectors.toSet())))
                 .forEach((category, statuses) -> statuses.forEach(status -> tabService.requireTab(category, status)));
-        // Track names added within this batch per-status to avoid intra-batch dupes
-        java.util.Set<String> batchFavorites = new java.util.HashSet<>();
-        java.util.Set<String> batchOthers    = new java.util.HashSet<>();
-
+        List<Anime> library = requests.stream().map(AnimeService::categoryOf).distinct()
+                .flatMap(category -> animeRepository.findByCategory(category).stream()).collect(Collectors.toList());
+        Duplicates duplicates = new Duplicates(library, requests);
         List<Anime> entities = requests.stream()
-            .filter(r -> r.getRussianName() != null && !r.getRussianName().isBlank())
-            .filter(r -> {
-                Category category = categoryOf(r);
-                String key = category + "|" + r.getRussianName().trim().toLowerCase();
-                if (AnimeStatus.FAVORITE.equals(r.getStatus())) {
-                    // Favorites: only skip if already exists IN favorites (other sections allowed)
-                    if (batchFavorites.contains(key) ||
-                        animeRepository.existsByCategoryAndRussianNameIgnoreCaseAndStatus(category, r.getRussianName().trim(), AnimeStatus.FAVORITE)) {
-                        log.info("Skipping duplicate favorite: {}", r.getRussianName());
-                        return false;
-                    }
-                    batchFavorites.add(key);
-                    return true;
-                } else {
-                    if (batchOthers.contains(key) ||
-                        animeRepository.existsByCategoryAndRussianNameIgnoreCase(category, r.getRussianName().trim())) {
-                        log.info("Skipping duplicate: {}", r.getRussianName());
-                        return false;
-                    }
-                    batchOthers.add(key);
-                    return true;
-                }
-            })
-            .map(animeMapper::toEntity)
-            .collect(Collectors.toList());
+                .filter(r -> r.getRussianName() != null && !r.getRussianName().isBlank())
+                .filter(duplicates::isNew)
+                .map(animeMapper::toEntity)
+                .collect(Collectors.toList());
         log.info("Inserting {} new anime after dedup", entities.size());
+        Collections.reverse(entities);   // tabs show the newest first, so this keeps the order of the list
         return animeRepository.saveAll(entities).stream().map(animeMapper::toResponse).collect(Collectors.toList());
     }
 
@@ -168,60 +152,54 @@ public class AnimeService {
     public AnimeResponse update(Long id, AnimeRequest animeRequest) {
         log.info("Updating anime id={}", id);
         Anime anime = findById(id);
+        TitleRules.check(animeRequest, anime);
         tabService.requireTab(animeRequest.getCategory() == null ? anime.getCategory() : animeRequest.getCategory(),
                 animeRequest.getStatus());
+        List<Anime> pair = pairOf(anime);   // by the old name
+        Anime before = new Anime();
+        BeanUtils.copyProperties(anime, before);
         animeMapper.updateEntity(anime, animeRequest);
+        pair.forEach(other -> animeMapper.copyChanges(before, anime, other));
         return animeMapper.toResponse(animeRepository.save(anime));
     }
 
     @Transactional
     public int removeDuplicates() {
-        List<Anime> all = animeRepository.findAll();
-        // Keep first occurrence per (name + isFavorite) bucket:
-        //   - one entry per name in non-FAVORITE sections
-        //   - one entry per name in FAVORITE (allowed to coexist with non-FAVORITE)
-        java.util.Set<String> seenNonFav  = new java.util.LinkedHashSet<>();
-        java.util.Set<String> seenFav     = new java.util.LinkedHashSet<>();
-        List<Long> toDelete = new java.util.ArrayList<>();
-        all.sort(java.util.Comparator.comparing(Anime::getId));
-        for (Anime a : all) {
-            String name = a.getCategory() + "|" + (a.getRussianName() == null ? "" : a.getRussianName().trim().toLowerCase());
-            boolean isFav = AnimeStatus.FAVORITE.equals(a.getStatus());
-            java.util.Set<String> bucket = isFav ? seenFav : seenNonFav;
-            if (!bucket.add(name)) {
-                toDelete.add(a.getId());
-            }
-        }
-        toDelete.forEach(animeRepository::deleteById);
-        return toDelete.size();
+        List<Anime> all = new ArrayList<>(animeRepository.findAll());
+        all.sort(java.util.Comparator.comparing(Anime::getId));   // the first one stays
+        List<Anime> duplicates = Duplicates.in(all);
+        animeRepository.deleteAll(duplicates);
+        return duplicates.size();
     }
 
+    /** A favorite goes away with its title, but not the other way round. */
     @Transactional
     public void delete(Long id) {
         log.info("Deleting anime id={}", id);
         Anime anime = findById(id);
-        // the main entry and its Favorites copy share one uploaded poster
-        boolean shared = copiesOf(anime).stream().anyMatch(copy -> Objects.equals(copy.getImagePath(), anime.getImagePath()));
-        if (!shared && anime.getImagePath() != null && anime.getImagePath().startsWith("/uploads/")) {
-            deleteImageFile(anime.getImagePath());
-        }
-        animeRepository.delete(anime);
+        List<Anime> gone = new ArrayList<>(isFavorite(anime) ? List.of() : pairOf(anime));
+        gone.add(anime);
+        gone.forEach(animeRepository::delete);
+        gone.forEach(entry -> deleteUnusedImage(entry.getImagePath()));
     }
 
     @Transactional
     public AnimeResponse uploadImage(Long id, MultipartFile file) throws IOException {
         Anime anime = findById(id);
-        String filename = UUID.randomUUID() + "_" + file.getOriginalFilename();
+        String type = file.getContentType() == null ? "" : file.getContentType();
+        if (file.isEmpty() || !type.startsWith("image/")) throw new IllegalArgumentException("This file is not an image");
+        // the original name can hold anything, so the file gets one that is safe in an address and on every system
+        String filename = UUID.randomUUID() + "." + type.substring("image/".length()).replaceAll("\\W.*", "");
         Path dir = Paths.get(uploadDir);
         Files.createDirectories(dir);
-        Files.copy(file.getInputStream(), dir.resolve(filename));
-        if (anime.getImagePath() != null && anime.getImagePath().startsWith("/uploads/")) {
-            deleteImageFile(anime.getImagePath());
+        try (InputStream content = file.getInputStream()) {
+            Files.copy(content, dir.resolve(filename));
         }
-        anime.setImagePath("/uploads/" + filename);
-        copiesOf(anime).forEach(copy -> copy.setImagePath(anime.getImagePath()));   // the old file is gone for them too
+        String before = anime.getImagePath();
+        AnimeResponse saved = change(anime, entry -> entry.setImagePath("/uploads/" + filename));
+        deleteUnusedImage(before);
         log.info("Uploaded image for anime id={}: {}", id, filename);
-        return animeMapper.toResponse(animeRepository.save(anime));
+        return saved;
     }
 
     // ─── EXPORT / IMPORT ──────────────────────────────────────
@@ -256,22 +234,14 @@ public class AnimeService {
     public byte[] exportXlsx(Category category, String genreLang) {
         List<AnimeResponse> all = exportRows(category, genreLang);
         log.info("Exporting {} entries as xlsx", all.size());
-        return TableFormats.writeXlsx(all, tabService.tabs(category));
+        return TableFormats.writeXlsx(all, tabService.tabs(category), category);
     }
 
     @Transactional
     public Map<String, Object> importFile(MultipartFile file, Category target) throws IOException {
         String filename = file.getOriginalFilename() == null ? "" : file.getOriginalFilename().toLowerCase();
-        String content = new String(file.getBytes(), StandardCharsets.UTF_8);
-        if (!content.isEmpty() && content.charAt(0) == '\uFEFF') {
-            content = content.substring(1);   // Excel writes a BOM; strip it before parsing
-        }
-
-        List<AnimeRequest> parsed;
-        if (filename.endsWith(".json"))      parsed = parseJson(content);
-        else if (filename.endsWith(".csv"))  parsed = parseCsv(content);
-        else if (filename.endsWith(".xlsx")) parsed = rowsToRequests(TableFormats.readXlsx(file.getBytes()));
-        else                                 parsed = parseTxt(content);
+        List<AnimeRequest> parsed = parse(filename, file.getBytes());
+        parsed.forEach(TitleRules::repair);
 
         // files made before categories existed land in the category that is open
         parsed.forEach(r -> { if (r.getCategory() == null) r.setCategory(target); });
@@ -298,6 +268,34 @@ public class AnimeService {
         return result;
     }
 
+    private List<AnimeRequest> parse(String filename, byte[] bytes) {
+        if (bytes.length == 0) throw new IllegalArgumentException("The file is empty");
+        try {
+            if (filename.endsWith(".xlsx")) return rowsToRequests(TableFormats.readXlsx(bytes));
+            String content = decode(bytes);
+            if (filename.endsWith(".json")) return parseJson(content);
+            if (filename.endsWith(".csv"))  return parseCsv(content);
+            return parseTxt(content);
+        } catch (JsonProcessingException e) {
+            int line = e.getLocation() == null ? 1 : e.getLocation().getLineNr();
+            throw new IllegalArgumentException("This is not a JSON list of titles (problem in line " + line + ")", e);
+        } catch (IOException e) {
+            throw new IllegalArgumentException("The file cannot be read. Is it damaged?", e);
+        }
+    }
+
+    /** Usually UTF-8, but Excel can also write UTF-16, and old Russian programs windows-1251. */
+    private static String decode(byte[] bytes) {
+        boolean marked = bytes.length > 1 && (bytes[0] == (byte) 0xFF && bytes[1] == (byte) 0xFE || bytes[0] == (byte) 0xFE && bytes[1] == (byte) 0xFF);
+        String content;
+        try {
+            content = (marked ? StandardCharsets.UTF_16 : StandardCharsets.UTF_8).newDecoder().decode(ByteBuffer.wrap(bytes)).toString();
+        } catch (CharacterCodingException e) {
+            content = new String(bytes, Charset.forName("windows-1251"));
+        }
+        return content.startsWith("\uFEFF") ? content.substring(1) : content;   // the mark at the start is not text
+    }
+
     private String toJson(List<AnimeResponse> all) {
         try {
             return objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(all);
@@ -307,10 +305,11 @@ public class AnimeService {
     }
 
     private List<AnimeRequest> parseJson(String content) throws IOException {
-        return objectMapper
+        List<AnimeRequest> titles = objectMapper
                 .readerFor(new TypeReference<List<AnimeRequest>>() {})
                 .without(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
                 .readValue(content);
+        return titles == null ? List.of() : titles.stream().filter(Objects::nonNull).collect(Collectors.toList());
     }
 
     private List<AnimeResponse> exportRows(Category category, String genreLang) {
@@ -355,7 +354,15 @@ public class AnimeService {
     }
 
     private List<AnimeRequest> parseCsv(String content) {
-        return rowsToRequests(parseCsvRows(content));
+        String firstLine = content.lines().findFirst().orElse("");
+        char separator = ',';
+        // in many countries Excel writes ";" or tabs. Only a header can tell: "Steins;Gate" is one title
+        for (char other : new char[]{';', '\t'}) {
+            if (TableFormats.canoniseHeader(parseCsvRows(firstLine, other))) separator = other;
+        }
+        List<List<String>> rows = parseCsvRows(content.replace("\r\n", "\n").replace('\r', '\n'), separator);
+        TableFormats.canoniseHeader(rows);
+        return rowsToRequests(rows);
     }
 
     /** Shared by CSV and XLSX import. The first row may be a header; otherwise legacy column order. */
@@ -402,8 +409,8 @@ public class AnimeService {
         return TxtFormat.parse(content, tabService::isTabName);
     }
 
-    /** RFC-4180 reader: handles quoted fields containing commas, quotes and newlines. */
-    private List<List<String>> parseCsvRows(String content) {
+    /** RFC-4180 reader: handles quoted fields containing separators, quotes and newlines. */
+    private static List<List<String>> parseCsvRows(String content, char separator) {
         List<List<String>> rows = new ArrayList<>();
         List<String> row = new ArrayList<>();
         StringBuilder field = new StringBuilder();
@@ -424,7 +431,7 @@ public class AnimeService {
                 }
             } else if (c == '"') {
                 inQuotes = true;
-            } else if (c == ',') {
+            } else if (c == separator) {
                 row.add(field.toString());
                 field.setLength(0);
             } else if (c == '\n') {
@@ -432,7 +439,7 @@ public class AnimeService {
                 field.setLength(0);
                 rows.add(row);
                 row = new ArrayList<>();
-            } else if (c != '\r') {
+            } else {
                 field.append(c);
             }
         }
@@ -490,18 +497,39 @@ public class AnimeService {
 
     private Anime findById(Long id) {
         return animeRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Anime not found: " + id));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Title not found: " + id));
     }
 
-    /** The same title in other tabs: the Favorites copy, or the main entry of that copy. */
-    private List<Anime> copiesOf(Anime anime) {
-        return animeRepository.findByCategoryAndRussianNameIgnoreCase(anime.getCategory(), anime.getRussianName()).stream()
-                .filter(other -> !Objects.equals(other.getId(), anime.getId())).collect(Collectors.toList());
+    // ─── FAVORITES ────────────────────────────────────────────
+
+    private static boolean isFavorite(Anime anime) { return AnimeStatus.FAVORITE.equals(anime.getStatus()); }
+
+    /** A favorite is a second entry of the same title. For a title this finds its favorite, for a favorite its title. */
+    private List<Anime> pairOf(Anime anime) {
+        return entriesOf(anime.getCategory(), anime.getRussianName(), anime.getYear(), !isFavorite(anime));
     }
 
-    private void deleteImageFile(String imagePath) {
+    /** Both entries have the same name. Remakes can share it too, and then the year tells them apart. */
+    private List<Anime> entriesOf(Category category, String name, Integer year, boolean inFavorites) {
+        List<Anime> sameName = animeRepository.findByCategoryAndRussianNameIgnoreCase(category, name);
+        boolean remakes = sameName.stream().filter(a -> !isFavorite(a)).count() > 1;
+        return sameName.stream().filter(a -> isFavorite(a) == inFavorites)
+                .filter(a -> !remakes || Objects.equals(a.getYear(), year)).collect(Collectors.toList());
+    }
+
+    /** What belongs to the title rather than to one entry of it changes in both. */
+    private AnimeResponse change(Anime anime, Consumer<Anime> change) {
+        change.accept(anime);
+        pairOf(anime).forEach(change);
+        return animeMapper.toResponse(animeRepository.save(anime));
+    }
+
+    private void deleteUnusedImage(String imagePath) {
+        if (imagePath == null || !imagePath.startsWith("/uploads/") || animeRepository.existsByImagePath(imagePath)) return;
+        Path dir = Paths.get(uploadDir).toAbsolutePath().normalize();
         try {
-            Files.deleteIfExists(Paths.get("." + imagePath));
+            Path file = dir.resolve(imagePath.substring("/uploads/".length())).normalize();
+            if (dir.equals(file.getParent())) Files.deleteIfExists(file);   // never anything outside that folder
         } catch (Exception e) {
             log.warn("Could not delete image: {} — {}", imagePath, e.getMessage());
         }

@@ -206,12 +206,12 @@ async function choosePoster(url) {
   });
 }
 
-// The Favorites copy gets the same poster, so every card of this title is refreshed
+// A title and its favorite share the poster. The card stays the same element, because the picker belongs to it
 function applyPoster(entry, url) {
-  const title = (entry.russianName || '').toLowerCase();
-  S.list.filter(a => (a.russianName || '').toLowerCase() === title).forEach(a => { a.imagePath = url; });
-  document.querySelectorAll('.anime-item').forEach(card => {
-    if (card.dataset.title === title) card.querySelector('.item-poster').innerHTML = posterHtml({ ...entry, id: +card.dataset.id, imagePath: url });
+  S.list.filter(a => a.id === entry.id || a.id === entry.pairId).forEach(a => {
+    a.imagePath = url;
+    const card = document.querySelector(`.anime-item[data-id="${a.id}"] .item-poster`);
+    if (card) card.innerHTML = posterHtml(a);
   });
   if (S.detailId === entry.id) { const img = ppEl('detailImg'); img.src = coverSrc(url); img.style.display = ''; }
 }

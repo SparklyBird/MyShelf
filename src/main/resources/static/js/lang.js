@@ -118,6 +118,9 @@ async function animeTitle(item, english) {
   const lang = titleLang();
   if (lang === 'en') return english;
   if (lang === 'ja' && item.title_japanese) return item.title_japanese;
+  if (lang === 'ru') {
+    return item.titles?.find(t => /russian/i.test(t.type))?.title || item.title_synonyms?.find(isCyrillic) || await translate(english, 'en', 'ru') || english;
+  }
   const found = await getJson(`/api/tenrai/anilist/search?q=${encodeURIComponent(item.title || english)}`);
   const media = (found?.data?.Page?.media || []).find(m => m.idMal === item.mal_id);
   const native = media?.title?.native;

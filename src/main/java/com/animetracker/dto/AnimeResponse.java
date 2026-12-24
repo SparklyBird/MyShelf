@@ -1,6 +1,7 @@
 package com.animetracker.dto;
 
 import com.animetracker.model.Category;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import lombok.Data;
 
 import java.time.LocalDateTime;
@@ -25,4 +26,8 @@ public class AnimeResponse {
     private Category category;
     private Boolean adult;
     private String kind;
+
+    /** The same title in Favorites, or the title of a favorite. Only filled in for a single title. */
+    @JsonInclude(JsonInclude.Include.NON_NULL) private Long pairId;
+    @JsonInclude(JsonInclude.Include.NON_NULL) private String pairStatus;
 }

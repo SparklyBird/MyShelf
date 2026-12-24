@@ -46,7 +46,7 @@ Click the logo to switch. Each tracker has its own lists, counts, and accent col
 - **Reading** — searches AniList and MangaDex together, by English or original title
 - **Movies & Series** — searches TMDB in any language
 - **🌐 Languages** — titles, descriptions, and genres in English, Russian, Chinese, Japanese, or Korean, chosen separately for each tracker
-- **⚡ Quick auto-fill** — one-click fill per card without opening any modal
+- **⚡ Quick auto-fill** — one-click fill per card without opening any modal; fills only what is empty
 - **🖼️ Poster picker** — hover a poster and press **＋** to see other posters for the title (MyAnimeList, AniList, MangaDex volume covers, TMDB); hover one to enlarge it, click to use it
 
 ### Organizing
@@ -56,15 +56,14 @@ Click the logo to switch. Each tracker has its own lists, counts, and accent col
 - **🪓 Axed list** — for manga and manhwa that were cancelled and won't continue (Reading)
 - **🔞 18+ mark** — mark a title as 18+ in the detail modal, and hide marked titles with one button (Anime, Reading)
 - **Type filter** — Manga / Manhwa / Manhua, or Movie / Series
-- **Filters** — by genre, year range, and minimum rating
+- **Filters and sorting** — by genre, year range, and minimum rating; they cover the whole tab, not only what is loaded, and search results too
 - **🔍 Grouped search** — search results organized by list with color-coded headers
-- **📊 Rating sync** — ratings automatically sync between the main list and the Favorites entry
-- **🗑️ Cascade delete** — removing a title from any list also removes its paired Favorites entry automatically
-- **Duplicate protection** — prevents adding the same title twice within a tracker (with a Favorites exception)
+- **📊 Favorites stay in step** — a title and its Favorites entry share the name, rating, poster, and all other fields, and deleting the title removes both. Remakes with the same name are told apart by year
+- **Duplicate protection** — asks before adding a title twice within a tracker (with a Favorites exception)
 
 ### Import, export, and the rest
 
-- **Bulk import** — paste a plain text list of titles, or import an existing CSV / JSON / XLSX / TXT backup
+- **Bulk import** — paste a plain text list of titles, or import an existing CSV / JSON / XLSX / TXT backup. Tables saved by Excel with semicolons or tabs work too
 - **Export** — save the current tracker as Excel (XLSX), CSV, JSON, or TXT at any time. Added tabs are part of every export and come back with an import; JSON and CSV also survive renamed built-in tabs
 - **Infinite scroll** — loads pages on demand, no pagination clicks
 - **Remembers your tracker** — after a refresh, reopens the tracker you were in and keeps your Hide 18+ choice
@@ -112,7 +111,15 @@ With Maven, set the environment variable `APP_RECOVERY` to `restore` or `accept`
 
 ### Tests
 
-`mvn verify` runs the unit tests. After that, `node .github/smoke-test.mjs` starts the built app in a temporary folder, adds titles, exports them, restarts it, and checks that nothing was lost. Then it empties the database in two ways and checks that the app stops and brings the titles back. Both run on Windows, Linux, and macOS on every push.
+| What | Command | What it checks |
+|------|---------|----------------|
+| Server | `mvn verify` | Every address of the running app: titles, favorites, tabs, all import and export formats, posters, backups, and what is asked from other services. Uses a temporary database |
+| Start and exit | `node .github/smoke-test.mjs` | Starts the built app, checks that no other computer can reach it, restarts it, and empties its database in two ways: the app must stop and bring the titles back |
+| Page | `cd tests`, `npm install`, `npx playwright test` | Clicks through the page in a real browser, in all three trackers, with slow and broken services, and on a phone screen |
+
+The last two need the built app (`mvn package`) and [Node.js](https://nodejs.org/) 20 or newer. The page tests use the browser that is already installed: Edge on Windows, Chrome elsewhere.
+
+No test opens your own library or needs the internet: each one works in a temporary folder, and small copies of MyAnimeList, AniList, MangaDex, and TMDB answer the searches. All of them run on every push, the page tests on Windows and Linux.
 
 ---
 
@@ -123,9 +130,11 @@ All settings are in `src/main/resources/application.properties`. The defaults wo
 | Property | Default | Description |
 |----------|---------|-------------|
 | `server.port` | `8080` | Port the app runs on |
+| `server.address` | `127.0.0.1` | Only this computer can open the app. `0.0.0.0` lets everybody in your network in, without a password |
 | `app.upload-dir` | `./uploads` | Where uploaded poster images are stored |
 | `app.backup-dir` | `./backups` | Where copies of the database are kept |
 | `tmdb.api.key` | *(empty)* | Turns on search in Movies & Series |
+| `app.sources.*` | *(see the file)* | Addresses of the services auto-fill asks, in case one of them moves |
 
 ### TMDB key (Movies & Series search)
 
@@ -168,8 +177,8 @@ To add another language: page texts are in `lang.js`, genre names in `genres.jso
 | Backend | Spring Boot 3, Spring Data JPA |
 | Database | H2 (file-based, embedded) |
 | Frontend | Vanilla JS, HTML5, CSS3 |
-| APIs | Tenrai API (MAL wrapper), [Shikimori](https://shikimori.one/api/doc), [AniList GraphQL](https://anilist.gitbook.io/anilist-apiv2-docs/), [MangaDex](https://api.mangadex.org/docs/), [TMDB](https://developer.themoviedb.org/docs), Google Translate (free proxy) |
-| Testing | JUnit 5, Mockito, MockMvc |
+| APIs | Tenrai API (MAL wrapper), [Shikimori](https://shikimori.io/api/doc), [AniList GraphQL](https://anilist.gitbook.io/anilist-apiv2-docs/), [MangaDex](https://api.mangadex.org/docs/), [TMDB](https://developer.themoviedb.org/docs), Google Translate (free proxy) |
+| Testing | JUnit 5, Mockito, Spring Boot Test, Playwright |
 | Build | Maven |
 | CI | GitHub Actions: Windows and Linux on Java 17 and 21, macOS on Java 21 |
 
@@ -194,9 +203,11 @@ src/
 │       └── static/           # Frontend (index.html, app.js, lang.js, tabs.js, posters.js, style.css, genres.json)
 └── test/
     └── java/com/animetracker/
+        ├── app/              # The whole server over HTTP, with a temporary database
         ├── controller/       # MockMvc tests
         ├── init/             # Backup and recovery tests with real H2 files
         └── service/          # Mockito unit tests
+tests/                        # The page in a real browser (Playwright)
 ```
 
 ---
