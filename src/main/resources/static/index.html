@@ -6,7 +6,7 @@
   <meta name="referrer" content="same-origin"/>   <!-- some sites refuse covers when they see that another page shows them -->
   <title>Anime Tracker</title>
   <link rel="icon" href="/favicon.ico"/>
-  <link rel="stylesheet" href="/css/style.css?v=60"/>
+  <link rel="stylesheet" href="/css/style.css?v=61"/>
 </head>
 <body>
 
@@ -385,11 +385,12 @@
 <!-- POSTER PICKER -->
 <div id="posterPicker" class="poster-picker hidden" role="dialog" aria-label="Choose poster">
   <div class="poster-picker-head">
-    <input id="posterQuery" type="text" placeholder="Title…" autocomplete="off"/>
+    <input id="posterQuery" type="text" placeholder="Title or image address…" autocomplete="off"/>
     <button type="button" class="poster-picker-close" title="Close" onclick="closePosterPicker()">✕</button>
   </div>
   <div id="posterNote" class="poster-note"></div>
   <div id="posterGrid" class="poster-grid"></div>
+  <a id="posterWeb" class="btn-ghost poster-web" target="_blank" rel="noopener">Google Images ↗</a>
 </div>
 <img id="posterZoom" class="poster-zoom hidden" src="" alt=""/>
 
@@ -398,6 +399,6 @@
 <script src="/js/lang.js?v=4"></script>
 <script src="/js/tabs.js?v=3"></script>
 <script src="/js/app.js?v=71"></script>
-<script src="/js/posters.js?v=5"></script>
+<script src="/js/posters.js?v=6"></script>
 </body>
 </html>

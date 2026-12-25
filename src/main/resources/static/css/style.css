@@ -667,6 +667,7 @@ input[type=file] { color: var(--text2); padding: .3rem; }
   flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; align-content: start;
   display: grid; grid-template-columns: repeat(3, 1fr); grid-auto-rows: max-content; gap: .5rem; padding-right: .2rem;
 }
+.poster-web { text-align: center; text-decoration: none; }
 .poster-tile {
   position: relative; padding: 0; overflow: hidden; cursor: pointer; line-height: 0;
   background: var(--card); border: 2px solid transparent; border-radius: 6px;

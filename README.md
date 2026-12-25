@@ -55,7 +55,7 @@ Click the logo to switch. Each tracker has its own lists, counts, and accent col
 - **Movies & Series** — searches TMDB in any language
 - **🌐 Languages** — titles, descriptions, and genres in English, Russian, Chinese, Japanese, or Korean, chosen separately for each tracker
 - **⚡ Quick auto-fill** — one-click fill per card without opening any modal; fills only what is empty
-- **🖼️ Poster picker** — hover a poster and press **＋** to see other posters for the title (MyAnimeList, AniList, TMDB, volume covers from MangaDex, and covers of seasons and volumes in many languages from MangaBaka); hover one to enlarge it, click to use it
+- **🖼️ Poster picker** — hover a poster and press **＋** to see other posters for the title (MyAnimeList, AniList, TMDB, volume covers from MangaDex, and covers of seasons and volumes in many languages from MangaBaka); hover one to enlarge it, click to use it. Every picture is shown once, also when several sites have it. For more, **Google Images ↗** searches the web, and the address of any picture can be pasted into the title field
 
 ### Organizing
 

@@ -34,7 +34,7 @@ const COVERS = [   // on MangaBaka, by the id on AniList
   { id: 502, title: 'Hidden Gem', native: '숨은 보석', other: ['Sumeun Boseok'], images: ['season/2/en'] },   // no other site has this one
 ];
 
-const bakaImage = name => ({ raw: { url: image(`baka ${name}`) }, x250: { x1: image(`baka ${name} small`) } });
+const bakaImage = name => ({ raw: { url: image(`baka ${name}`), width: 690 }, x250: { x1: image(`baka ${name} small`) } });
 const bakaSeries = c => ({ id: c.id, title: c.title, native_title: c.native, romanized_title: null, secondary_titles: { en: c.other.map(title => ({ type: 'alternative', title, note: null })) },
   cover: bakaImage(`${c.id}/${c.images[0]}`), source: { anilist: { id: c.ani || null }, my_anime_list: { id: null } } });
 const has = (query, ...names) => names.some(n => n && (n.toLowerCase().includes(query.toLowerCase()) || query.toLowerCase().includes(n.toLowerCase())));

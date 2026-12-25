@@ -15,12 +15,12 @@ const uniquePosters = list => [...new Map(list.filter(p => p.full).map(p => [p.f
 // ─── WHERE POSTERS COME FROM ──────────────────────────────
 function malPosters(data) {
   return (data?.data || []).map(p => ({
-    thumb: p.jpg?.image_url, full: p.jpg?.large_image_url || p.jpg?.image_url, tag: 'MAL' }));
+    thumb: p.jpg?.image_url, full: p.jpg?.large_image_url || p.jpg?.image_url, tag: 'MAL', width: 425 }));
 }
 
 function aniListPosters(media) {
   const c = media?.coverImage || {};
-  return [{ thumb: c.large || c.extraLarge, full: c.extraLarge || c.large, tag: 'AniList' }];
+  return [{ thumb: c.large || c.extraLarge, full: c.extraLarge || c.large, tag: 'AniList', width: /\/medium\//.test(c.extraLarge) ? 230 : 460 }];
 }
 
 async function findAnimePosters(entry, name, names) {
@@ -72,10 +72,10 @@ async function mangaBakaPosters(ids, name, names) {
   if (!series) return null;
   const lists = await Promise.all(['season', 'other', 'volume'].map(type => ask(`/${series.id}/${type}`)));
   const covers = lists.flatMap(list => list?.data || []).map(c => ({
-    thumb: c.image?.x250?.x1, full: c.image?.raw?.url, volume: c.type === 'volume' ? `${c.index}/${c.language}` : '',
+    thumb: c.image?.x250?.x1, full: c.image?.raw?.url, width: c.image?.raw?.width, volume: c.type === 'volume' ? `${c.index}/${c.language}` : '',
     tag: [{ season: `Season ${c.index || 1}`, volume: `Vol. ${c.index}` }[c.type] || 'MangaBaka', (c.language || '').toUpperCase()].filter(Boolean).join(' · ') }));
   return { title: series.title, aniId: series.source?.anilist?.id, malId: series.source?.my_anime_list?.id,
-           posters: [{ thumb: series.cover?.x250?.x1, full: series.cover?.raw?.url, tag: 'MangaBaka' }, ...covers] };
+           posters: [{ thumb: series.cover?.x250?.x1, full: series.cover?.raw?.url, width: series.cover?.raw?.width, tag: 'MangaBaka' }, ...covers] };
 }
 
 async function findBookPosters(entry, name, names, typed) {
@@ -104,7 +104,7 @@ async function findBookPosters(entry, name, names, typed) {
   if (!ani && !dex && !baka) throw new Error('Poster sources are unavailable');
   const dexPosters = (covers?.data || []).map(c => c.attributes || {}).map(a => {
     const url = `https://uploads.mangadex.org/covers/${manga.dexId}/${a.fileName}`;
-    return { thumb: `${url}.256.jpg`, full: `${url}.512.jpg`, volume: `${a.volume}/${a.locale}`,
+    return { thumb: `${url}.256.jpg`, full: `${url}.512.jpg`, width: 512, volume: `${a.volume}/${a.locale}`,
              tag: [a.volume ? `Vol. ${a.volume}` : 'MangaDex', (a.locale || '').toUpperCase()].filter(Boolean).join(' · ') };
   });
   const more = (baka?.posters || []).filter(p => !p.volume || !dexPosters.some(d => d.volume === p.volume));
@@ -127,7 +127,7 @@ async function tmdbPosters(item) {
   const data = await screenApi(`images/${item.type}/${item.id}?langs=${[...new Set([titleLang(), 'en', item.lang || 'en'])]}`);
   const order = l => l === titleLang() ? 0 : l === 'en' ? 1 : l ? 2 : 3;
   return (data.posters || []).slice().sort((a, b) => order(a.iso_639_1) - order(b.iso_639_1)).slice(0, 90)
-    .map(p => ({ thumb: `https://image.tmdb.org/t/p/w185${p.file_path}`, full: `https://image.tmdb.org/t/p/w500${p.file_path}`,
+    .map(p => ({ thumb: `https://image.tmdb.org/t/p/w185${p.file_path}`, full: `https://image.tmdb.org/t/p/w500${p.file_path}`, width: 500,
                  tag: p.iso_639_1 ? p.iso_639_1.toUpperCase() : 'No text' }));
 }
 
@@ -139,6 +139,49 @@ async function findPosters(entry, typed) {
     if (found.posters.length) return found;
   }
   return { title: '', posters: [] };
+}
+
+// ─── EVERY PICTURE ONCE ───────────────────────────────────
+// Most sites have the same cover, only in another size. Small gray copies are enough to see that
+async function grayCopy(poster) {
+  try {
+    const src = coverSrc(poster.thumb || poster.full);
+    // "reload", because the browser does not let anyone read the pixels of what an <img> has loaded before
+    const res = await fetch(src, { cache: src.startsWith('/') ? 'default' : 'reload', signal: AbortSignal.timeout(4000) });
+    const image = await createImageBitmap(await res.blob());
+    const canvas = new OffscreenCanvas(16, 24).getContext('2d');
+    canvas.imageSmoothingQuality = 'high';
+    canvas.drawImage(image, 0, 0, 16, 24);
+    const { data } = canvas.getImageData(0, 0, 16, 24);
+    const gray = Array.from({ length: 16 * 24 }, (_, i) => .3 * data[4 * i] + .59 * data[4 * i + 1] + .11 * data[4 * i + 2]);
+    const mean = gray.reduce((sum, v) => sum + v) / gray.length;
+    const contrast = Math.sqrt(gray.reduce((sum, v) => sum + (v - mean) ** 2, 0) / gray.length);
+    return contrast < 2 ? null : { width: image.width, pixels: gray.map(v => (v - mean) / contrast) };
+  } catch { return null; }                        // no picture, or its site does not allow this. A plain area is no help either
+}
+
+// The limits come from real covers. Another logo on the same drawing makes one of the 24 parts differ, and such a cover stays
+function samePicture(a, b) {
+  const parts = Array(24).fill(0);
+  let likeness = 0;
+  a.pixels.forEach((v, i) => {
+    likeness += v * b.pixels[i] / a.pixels.length;
+    parts[Math.floor(i % 16 / 4) + 4 * Math.floor(i / 64)] += Math.abs(v - b.pixels[i]) / 16;
+  });
+  return likeness > .952 && Math.max(...parts) < .45;
+}
+
+async function withoutDoubles(posters) {
+  const copies = await Promise.all(posters.slice(0, 24).map(grayCopy));   // doubles are among the first ones
+  const kept = [];
+  posters.forEach((poster, i) => {
+    const copy = copies[i], width = poster.width || copy?.width || 0;
+    const twin = copy && kept.find(k => k.copy && samePicture(k.copy, copy));
+    if (!twin) kept.push({ poster, copy, width });
+    else if (twin.poster.full !== PP.first) { if (width > twin.width) Object.assign(twin, { poster, width }); }
+    else if (width >= 2 * twin.width && width > (twin.sharper?.width || 0)) twin.sharper = { ...poster, width, tag: 'Sharper' };
+  });
+  return kept.flatMap(k => k.sharper ? [k.poster, k.sharper] : [k.poster]);
 }
 
 // ─── WINDOW ───────────────────────────────────────────────
@@ -176,30 +219,45 @@ function formEntry() {
 }
 
 async function loadPosters(typed) {
-  const token = ++PP.token, note = ppEl('posterNote');
-  drawPosters([]);
+  const token = ++PP.token, note = ppEl('posterNote'), own = PP.first ? [{ thumb: PP.first, full: PP.first, tag: '' }] : [];   // the way back
+  drawPosters(own);
+  if (/^https?:\/\/\S+$/i.test(typed)) {
+    note.textContent = 'Click the picture to use it';
+    return drawPosters(uniquePosters([...own, { full: typed, tag: 'Pasted' }]));
+  }
+  if (/^data:/i.test(typed)) { note.textContent = 'This is only a preview. Open the picture first, then copy its address'; return; }
+  ppEl('posterWeb').href = `https://www.google.com/search?udm=2&q=${encodeURIComponent(webSearch(typed))}`;
   if (!typed && !PP.entry.russianName && !PP.entry.japaneseName) { note.textContent = 'Type a title and press Enter'; ppEl('posterQuery').focus(); return; }
   note.textContent = 'Searching…';
   try {
     const found = await findPosters(PP.entry, typed);
     if (token !== PP.token) return;               // closed or searched again meanwhile
-    note.textContent = found.posters.length ? `${found.title} · ${found.posters.length} found` : 'Nothing found. Try another title';
-    drawPosters(found.posters);
+    const posters = await withoutDoubles(uniquePosters([...own, ...found.posters]));
+    if (token !== PP.token) return;
+    const others = posters.length - own.length;
+    note.textContent = others ? `${found.title} · ${others} found` : found.title ? `${found.title} · no other cover` : 'Nothing found. Try another title';
+    drawPosters(posters);
   } catch (e) { if (token === PP.token) note.textContent = e.message || 'Search failed'; }
+}
+
+function webSearch(typed) {
+  const { category, russianName, japaneseName, kind, year } = PP.entry;
+  if (category === 'SCREEN') return `${typed || russianName || japaneseName} ${typed ? '' : year || ''} poster`;
+  if (category === 'ANIME') return `${typed || japaneseName || russianName} anime poster`;
+  return `${typed || russianName || japaneseName} ${(kind || 'manga').toLowerCase()} cover`;
 }
 
 const firstTag = () => PP.current === PP.first ? 'Current' : 'Previous';
 
 function drawPosters(posters) {
-  const own = PP.first ? [{ thumb: PP.first, full: PP.first, tag: '' }] : [];   // the way back
-  ppEl('posterGrid').replaceChildren(...uniquePosters([...own, ...posters]).map(p => {
+  ppEl('posterGrid').replaceChildren(...posters.map(p => {
     const tile = document.createElement('button');
     tile.type = 'button';
     tile.className = 'poster-tile' + (p.full === PP.current ? ' selected' : '');
     tile.dataset.full = p.full;
     const img = document.createElement('img');
     img.loading = 'lazy'; img.alt = '';
-    img.onerror = () => tile.remove();
+    img.onerror = () => { tile.remove(); if (p.tag === 'Pasted') ppEl('posterNote').textContent = 'There is no picture at this address'; };
     img.src = coverSrc(p.thumb || p.full);
     const tag = document.createElement('span');
     tag.textContent = p.full === PP.first ? firstTag() : p.tag;
@@ -236,7 +294,7 @@ async function choosePoster(url) {
     previewUrl(url);
   } else {
     try { await api('PUT', `/api/anime/${entry.id}/poster`, { imagePath: url }); }
-    catch { showError('Poster was not saved'); return; }
+    catch (e) { showError(e.message); return; }
     applyPoster(entry, url);
     showToast('Poster changed', 'success');
   }
@@ -268,6 +326,12 @@ document.addEventListener('keydown', e => {
     if (typed) loadPosters(typed);
   }
 }, true);
+
+// a pasted address shows its picture at once
+ppEl('posterQuery').addEventListener('paste', () => setTimeout(() => {
+  const typed = ppEl('posterQuery').value.trim();
+  if (/^(https?|data):/i.test(typed)) loadPosters(typed);
+}));
 
 document.addEventListener('click', e => {
   if (!pickerOpen() || e.target.closest('#posterPicker')) return;

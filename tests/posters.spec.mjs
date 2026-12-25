@@ -122,6 +122,63 @@ test('a name that only MangaBaka knows leads to the right title', async ({ page,
   await expect(tiles(page).filter({ hasText: 'Season 1 · EN' })).toBeVisible();
 });
 
+/** A picture as a BMP file: a drawing with a logo below it. */
+function cover(width, drawing, logo) {
+  const height = Math.round(width * 1.5), row = Math.ceil(width * 3 / 4) * 4, file = Buffer.alloc(54 + row * height);
+  file.write('BM'); file.writeUInt32LE(file.length, 2); file.writeUInt32LE(54, 10); file.writeUInt32LE(40, 14);
+  file.writeInt32LE(width, 18); file.writeInt32LE(height, 22); file.writeUInt16LE(1, 26); file.writeUInt16LE(24, 28);
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+    const u = x / width, v = 1 - y / height;       // BMP starts with the lowest row
+    const light = v > .75 ? 128 + 120 * Math.sign(Math.sin(u * logo)) : 128 + 100 * Math.sin(u * drawing) * Math.cos(v * drawing * 1.5);
+    file.fill(Math.round(light), 54 + y * row + x * 3, 54 + y * row + x * 3 + 3);
+  }
+  return file;
+}
+
+test('the same picture from several sites is shown once, the sharpest one', async ({ page, app }) => {
+  const pictures = [[/old/, cover(100, 7, 12)], [/anilist/, cover(230, 7, 12)], [/121496%20small%201/, cover(225, 7, 12)], [/121496%20small%202/, cover(225, 11, 12)],
+    [/ko%20small|season%2F1%2Fko$/, cover(170, 7, 12)], [/en%20small/, cover(170, 7, 25)], [/de%20small/, cover(170, 15, 9)]];
+  await page.route('https://images.example/**', route => {
+    const found = pictures.find(([name]) => name.test(route.request().url()));
+    return found ? route.fulfill({ contentType: 'image/bmp', headers: { 'Access-Control-Allow-Origin': '*' }, body: found[1] }) : route.fallback();
+  });
+  await app.add('Solo Leveling', 'WATCHING', { category: 'READING', imagePath: 'https://images.example/old.jpg' });
+  await page.goto(app.url);
+  await openTracker(page, 'READING');
+  await openFromCard(page, 'Solo Leveling');
+  await expect(tiles(page).locator('span'), 'another drawing and another logo stay')
+    .toHaveText(['Current', 'Sharper', 'MAL', 'Season 1 · EN', 'Vol. 1 · JA', 'Vol. 2 · JA', 'Vol. 3 · JA', 'Vol. 1 · DE']);
+  await expect(note(page)).toContainText('7 found');
+  await tiles(page).nth(1).click();
+  await expect.poll(async () => (await app.title('Solo Leveling', 'READING')).imagePath).toContain('season%2F1%2Fko');
+
+  await page.keyboard.press('Escape');
+  await openFromCard(page, 'Solo Leveling');       // now the best one is the current one
+  await expect(tiles(page).locator('span').nth(1)).toHaveText('MAL');
+  await expect(tiles(page)).toHaveCount(7);
+});
+
+test('an image address can be pasted, and the web is one click away', async ({ page, app }) => {
+  await app.add('Solo Leveling', 'WATCHING', { category: 'READING', kind: 'MANHWA', imagePath: 'https://images.example/old.jpg' });
+  await page.goto(app.url);
+  await openTracker(page, 'READING');
+  await openFromCard(page, 'Solo Leveling');
+  const link = new URL(await page.locator('#posterWeb').getAttribute('href'));
+  expect(link.hostname).toBe('www.google.com');
+  expect(link.searchParams.get('q')).toBe('Solo Leveling manhwa cover');
+  const paste = text => page.locator('#posterQuery').evaluate((field, text) => { field.value = text; field.dispatchEvent(new ClipboardEvent('paste')); }, text);
+  await paste('data:image/jpeg;base64,abc');
+  await expect(note(page)).toContainText('only a preview');
+  await paste('https://images.example/broken.jpg');
+  await expect(note(page)).toHaveText('There is no picture at this address');
+  await expect(tiles(page)).toHaveCount(1);
+  await paste('https://images.example/fan-art.png');
+  await expect(tiles(page).locator('span')).toHaveText(['Current', 'Pasted']);
+  await tiles(page).nth(1).click();
+  await expect(toast(page)).toHaveText('Poster changed');
+  expect((await app.title('Solo Leveling', 'READING')).imagePath).toBe('https://images.example/fan-art.png');
+});
+
 test('the picker works without MangaBaka and TMDB', async ({ page, app }) => {
   for (const service of ['mangabaka', 'tmdb']) app.outside.down.add(service);
   await app.add('Атака титанов', 'WATCHING');
