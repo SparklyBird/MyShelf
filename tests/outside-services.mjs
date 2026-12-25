@@ -12,12 +12,13 @@ const ANIME = [   // id on MyAnimeList and Shikimori, id on AniList
     genres: ['Action'], themes: ['School', 'Super Power'], demographics: ['Shounen'], score: 7.8 },
   { mal: 9003, ani: 9004, title: 'Some Other Show', english: 'Some Other Show', japanese: '別の番組', russian: 'Совсем другое', year: 1999, episodes: 1, genres: ['Horror'], score: 5 },   // its MyAnimeList id is Frieren's id on AniList
 ];
-const BOOKS = [
+export const BOOKS = [
   { ani: 105398, mal: 121496, dex: '32d76d19-8a05-4db0-9fc2-e0b0648fe9d0', english: 'Solo Leveling', romaji: 'Na Honjaman Level Up', native: '나 혼자만 레벨업', russian: 'Поднятие уровня в одиночку',
-    country: 'KR', lang: 'ko', year: 2018, chapters: 201, genres: ['Action', 'Fantasy'], adult: false },
+    country: 'KR', lang: 'ko', year: 2018, chapters: 201, genres: ['Action', 'Fantasy'], adult: false, synonyms: ['Only I Level Up'] },
   { ani: 30002, mal: 2, dex: '801513ba-a712-498c-8f57-cae55b38cc92', english: 'Berserk', romaji: 'Berserk', native: 'ベルセルク', russian: 'Берсерк',
     country: 'JP', lang: 'ja', year: 1989, chapters: null, genres: ['Action', 'Horror'], adult: false },
   { dex: 'a1b2c3d4-0000-4000-8000-000000000001', english: 'Night Shift Stories', romaji: 'Yagan Geunmu', native: '야간 근무', russian: 'Ночная смена', country: 'KR', lang: 'ko', year: 2021, chapters: 40, genres: ['Romance'], adult: true },
+  { ani: 111000, dex: 'a1b2c3d4-0000-4000-8000-000000000002', english: 'Under One Roof', romaji: 'Under One Roof', native: 'ひとつ屋根', russian: 'Под одной крышей', country: 'JP', lang: 'ja', year: 2010, chapters: 11, genres: ['Romance'], adult: false },
 ];
 const SCREEN = [
   { id: 1396, type: 'tv', ru: 'Во все тяжкие', en: 'Breaking Bad', original: 'Breaking Bad', date: '2008-01-20', genres: [18, 80], episodes: 62 },
@@ -34,9 +35,9 @@ const mal = a => ({ mal_id: a.mal, title: a.title, title_english: a.english, tit
   themes: (a.themes || []).map(name => ({ name })), demographics: (a.demographics || []).map(name => ({ name })), images: { jpg: { image_url: image(a.title), large_image_url: image(`${a.title} large`) } } });
 const aniAnime = a => ({ id: a.ani, idMal: a.mal, title: { english: a.english, romaji: a.title, native: a.japanese }, synonyms: a.synonyms || [], countryOfOrigin: 'JP', episodes: a.episodes, seasonYear: a.year,
   averageScore: a.score * 10, description: `<b>Story</b> of ${a.english}.`, genres: a.genres, coverImage: { large: image(`${a.title} anilist`), extraLarge: image(`${a.title} anilist large`) } });
-const aniBook = b => ({ id: b.ani, idMal: b.mal, title: { english: b.english, romaji: b.romaji, native: b.native }, countryOfOrigin: b.country, chapters: b.chapters, startDate: { year: b.year },
+const aniBook = b => ({ id: b.ani, idMal: b.mal, title: { english: b.english, romaji: b.romaji, native: b.native }, synonyms: b.synonyms || [], countryOfOrigin: b.country, status: b.chapters ? 'FINISHED' : 'RELEASING', chapters: b.chapters, startDate: { year: b.year },
   description: `Story of ${b.english}.<br>Second line`, genres: b.genres, isAdult: b.adult, coverImage: { large: image(`${b.english} anilist`), extraLarge: image(`${b.english} anilist large`) } });
-const dexBook = b => ({ id: b.dex, attributes: { title: { en: b.english }, altTitles: [{ [b.lang]: b.native }, { [`${b.lang}-ro`]: b.romaji }, { ru: b.russian }], originalLanguage: b.lang, year: b.year, lastChapter: String(b.chapters || ''),
+const dexBook = b => ({ id: b.dex, attributes: { title: { en: b.english }, altTitles: [{ [b.lang]: b.native }, { [`${b.lang}-ro`]: b.romaji }, { ru: b.russian }], originalLanguage: b.lang, year: b.year, lastChapter: String(b.chapters || ''), status: b.chapters ? 'completed' : 'ongoing',
   contentRating: b.adult ? 'pornographic' : 'safe', description: { en: `MangaDex about ${b.english}.` }, tags: b.genres.map(en => ({ attributes: { group: 'genre', name: { en } } })) },
   relationships: [{ type: 'cover_art', attributes: { fileName: 'cover.jpg' } }] });
 const tmdb = (m, lang) => ({ id: m.id, media_type: m.type, [m.type === 'tv' ? 'name' : 'title']: lang.startsWith('ru') ? m.ru : m.en, [m.type === 'tv' ? 'original_name' : 'original_title']: m.original, original_language: 'en',
@@ -78,7 +79,7 @@ export class OutsideServices {
       case 'shikimori': search(q('search')); return ANIME.filter(a => has(q('search'), a.russian)).map(a => ({ id: a.mal, name: a.title, russian: a.russian }));
       case 'anilist': {
         const text = search(body.variables.search);
-        const media = body.query.includes('type: MANGA') ? BOOKS.filter(b => b.ani && has(text, b.english, b.romaji, b.native)).map(aniBook) : ANIME.filter(a => has(text, a.title, a.english)).map(aniAnime);
+        const media = body.query.includes('type: MANGA') ? BOOKS.filter(b => b.ani && has(text, b.english, b.romaji, b.native, ...(b.synonyms || []))).map(aniBook) : ANIME.filter(a => has(text, a.title, a.english)).map(aniAnime);
         return { data: { Page: { media } } };
       }
       case 'google-translate': return [[[`[${q('tl')}] ${q('q')}`, q('q')]]];

@@ -77,7 +77,7 @@ public class AnimeService {
 
     @Transactional(readOnly = true)
     public List<AnimeResponse> searchAnime(Category category, String query, String status, ListOptions options) {
-        return options.apply(animeRepository.search(category, query, status)).stream()
+        return options.apply(animeRepository.search(category, query.replace('’', '\''), status)).stream()
                 .map(animeMapper::toResponse).collect(Collectors.toList());
     }
 

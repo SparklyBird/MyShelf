@@ -20,6 +20,7 @@ public class ListOptions {
     private boolean hideAdult;
     private boolean noImage;
     private String kind;
+    private Boolean ended;            // only a finished manhwa has a known number of chapters
     private List<String> genres = List.of();
     private Integer yearFrom;
     private Integer yearTo;
@@ -34,6 +35,7 @@ public class ListOptions {
         return !(hideAdult && a.isAdult())
                 && !(noImage && a.getImagePath() != null)
                 && (kind == null || kind.isBlank() || kind.equals(a.getKind()))
+                && (ended == null || ended == (a.getEpisodeCount() != null && a.getEpisodeCount() > 0))
                 && (genres.isEmpty() || a.getGenres() != null && Arrays.stream(a.getGenres().split(",")).anyMatch(genres::contains))
                 && (yearFrom == null || a.getYear() != null && a.getYear() >= yearFrom)
                 && (yearTo == null || a.getYear() != null && a.getYear() <= yearTo)

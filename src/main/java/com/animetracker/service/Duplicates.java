@@ -15,8 +15,8 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
- * Finds the titles of a list that are already in the library. The same name in the same tracker is the same title,
- * except that a favorite is a second entry on purpose. Remakes share a name too: once there are several titles with
+ * Finds the titles of a list that are already in the library. The same name in the same tracker is the same title
+ * (a curly apostrophe makes no difference), except that a favorite is a second entry on purpose. Remakes share a name too: once there are several titles with
  * one name, the year tells them apart.
  */
 final class Duplicates {
@@ -51,6 +51,6 @@ final class Duplicates {
     }
 
     private static String key(Category category, String name, String status) {
-        return category + "|" + AnimeStatus.FAVORITE.equals(status) + "|" + String.valueOf(name).trim().toLowerCase(Locale.ROOT);
+        return category + "|" + AnimeStatus.FAVORITE.equals(status) + "|" + String.valueOf(name).trim().toLowerCase(Locale.ROOT).replace('’', '\'');
     }
 }

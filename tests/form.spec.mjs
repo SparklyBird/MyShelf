@@ -32,7 +32,7 @@ for (const [category, kind, genre] of [['ANIME', null, 'Экшен'], ['READING'
     expect((await app.titles(category, 'WATCHED'))[0]).toMatchObject({ russianName: 'Новое', japaneseName: 'New one', year: 1942, kind, episodeCount: 12, episodesWatched: 0,
       rating: 3.5, genres: [genre], description: 'Line 1\nLine 2', imagePath: 'https://images.example/new.jpg', category });
     await tab(page, 'WATCHED').click();
-    await expect(card(page, 'Новое').locator('.item-meta-line')).toContainText('0 / 12');
+    await expect(card(page, 'Новое').locator('.item-meta-line')).toContainText('12 / 0');
   });
 
   test(`${category}: every field can be changed and cleared`, async ({ page, app }) => {
@@ -97,6 +97,15 @@ test('adding a title twice asks first', async ({ page, app }) => {
   await buttons.getByText('Yes, add').click();
   await expect(form(page)).toBeHidden();
   await expect(names(page)).toHaveText(['дюна']);
+
+  // the same name with another kind of apostrophe
+  await app.add('I’m Not the Hero', 'WILL_WATCH');
+  await page.locator('#addBtn').click();
+  await page.locator('#fRussianName').fill("I'm not the hero");
+  await save(page);
+  await expect(page.locator('#dupeWarning')).toContainText('already exists in section "Will Watch"');
+  await buttons.getByText('Cancel').click();
+  await form(page).locator('.modal-close').click();
 
   // closed in the middle of the question: the next form starts with the usual buttons
   await page.locator('#addBtn').click();

@@ -22,11 +22,12 @@ public interface AnimeRepository extends JpaRepository<Anime, Long> {
 
     boolean existsByImagePath(String imagePath);
 
-    // LOCATE instead of LIKE: there "%" and "_" would stand for any text
+    // LOCATE instead of LIKE: there "%" and "_" would stand for any text.
+    // The query comes with plain apostrophes, while names from the web often have curly ones.
     @Query("SELECT a FROM Anime a WHERE a.category = :category AND " +
            "(:status IS NULL OR a.status = :status) AND " +
-           "(LOCATE(LOWER(:query), LOWER(a.russianName)) > 0 " +
-           "OR LOCATE(LOWER(:query), LOWER(a.japaneseName)) > 0)")
+           "(LOCATE(LOWER(:query), REPLACE(LOWER(a.russianName), '’', '''')) > 0 " +
+           "OR LOCATE(LOWER(:query), REPLACE(LOWER(a.japaneseName), '’', '''')) > 0)")
     List<Anime> search(@Param("category") Category category, @Param("query") String query,
                        @Param("status") String status);
 

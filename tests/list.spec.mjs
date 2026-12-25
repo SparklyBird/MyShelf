@@ -181,7 +181,7 @@ test('a card shows everything it knows and nothing it does not', async ({ page, 
   await expect(full.locator('.item-japanese')).toHaveText('<b>bold</b>');
   await expect(full.locator('.item-synopsis')).toHaveText('<script>alert(1)</script>');
   await expect(full.locator('.item-meta-line')).toContainText('1999');
-  await expect(full.locator('.item-meta-line')).toContainText('0 / 24 ep.');
+  await expect(full.locator('.item-meta-line')).toContainText('24 / 0 ep.');
   await expect(full.locator('.istar-full')).toHaveCount(3);
   await expect(full.locator('.istar-half')).toHaveCount(1);
   await expect(full.locator('.item-info img')).toHaveCount(0);
@@ -189,5 +189,5 @@ test('a card shows everything it knows and nothing it does not', async ({ page, 
 
   await expect(card(page, 'Сломанный постер').locator('.item-poster-placeholder')).toBeVisible();
   await expect(card(page, 'Пусто').locator('.item-meta-line')).toHaveCount(0);
-  await expect(card(page, 'Идёт').locator('.item-meta-line')).toContainText('7 / ? ep.');
+  await expect(card(page, 'Идёт').locator('.item-meta-line')).toContainText('? / 7 ep.');
 });

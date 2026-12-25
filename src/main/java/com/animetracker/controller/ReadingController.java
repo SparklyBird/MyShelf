@@ -62,7 +62,7 @@ public class ReadingController {
     @GetMapping("/anilist")
     public ResponseEntity<String> anilist(@RequestParam String q) {
         String query = "query ($search: String) { Page(perPage: 8) { media(search: $search, type: MANGA) { "
-                + "id idMal title { english romaji native } coverImage { large extraLarge } description chapters "
+                + "id idMal title { english romaji native } synonyms coverImage { large extraLarge } description status chapters "
                 + "startDate { year } genres countryOfOrigin isAdult } } }";
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);

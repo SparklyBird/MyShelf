@@ -46,6 +46,20 @@ test('when the app is gone, every action says so and nothing pretends to work', 
   expect(await app.titles()).toMatchObject([{ russianName: 'Наруто', rating: 1, adult: false }]);
 });
 
+for (const width of [1280, 1000, 800]) {
+  test(`everything fits into a window ${width} pixels wide`, async ({ page, app }) => {
+    await app.addAll(['ANIME', 'READING', 'SCREEN'].map(category => ({ russianName: 'Наруто', category, episodeCount: 220 })));
+    await page.setViewportSize({ width, height: 700 });
+    await page.goto(app.url);
+    for (const category of ['READING', 'SCREEN', 'ANIME']) {
+      await openTracker(page, category);
+      await expect(cards(page)).toHaveCount(1);
+      const right = await page.evaluate(() => Math.max(document.documentElement.scrollWidth, ...[...document.querySelectorAll('header *, .toolbar *')].map(e => e.getBoundingClientRect().right)));
+      expect(right, category).toBeLessThanOrEqual(width);
+    }
+  });
+}
+
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true });
 

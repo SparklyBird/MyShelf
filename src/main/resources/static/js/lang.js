@@ -130,7 +130,8 @@ async function animeTitle(item, english) {
   return synonym || await translate(english, 'en', lang) || english;
 }
 
-const sameText = (a, b) => (a || '').trim().toLowerCase() === (b || '').trim().toLowerCase();
+const plainName = t => (t || '').trim().toLowerCase().replace(/’/g, "'");
+const sameText = (a, b) => plainName(a) === plainName(b);
 
 // ─── SETTINGS WINDOW ──────────────────────────────────────
 function openLanguages() {

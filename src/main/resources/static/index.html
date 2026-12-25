@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title>Anime Tracker</title>
   <link rel="icon" href="/favicon.ico"/>
-  <link rel="stylesheet" href="/css/style.css?v=56"/>
+  <link rel="stylesheet" href="/css/style.css?v=57"/>
 </head>
 <body>
 
@@ -51,6 +51,12 @@
       <option value="MANHWA">Manhwa</option>
       <option value="MANHUA">Manhua</option>
     </select>
+    <select id="endedSelect" class="hidden" onchange="setEnded(this.value)" title="A title has ended when its total number of chapters is known">
+      <option value="">Ended or not</option>
+      <option value="true">Ended</option>
+      <option value="false">Ongoing</option>
+    </select>
+    <button id="checkEndedBtn" class="btn-filter hidden" onclick="checkEnded()"></button>
     <button id="adultBtn" class="btn-filter" onclick="toggleHideAdult()">Hide 18+</button>
     <label for="sortSelect" class="sort-label">Sort:</label>
     <select id="sortSelect">
@@ -366,9 +372,9 @@
 
 <div id="toast" class="toast hidden"></div>
 
-<script src="/js/lang.js?v=3"></script>
+<script src="/js/lang.js?v=4"></script>
 <script src="/js/tabs.js?v=3"></script>
-<script src="/js/app.js?v=67"></script>
+<script src="/js/app.js?v=68"></script>
 <script src="/js/posters.js?v=4"></script>
 </body>
 </html>

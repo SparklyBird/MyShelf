@@ -56,6 +56,7 @@ Click the logo to switch. Each tracker has its own lists, counts, and accent col
 - **🪓 Axed list** — for manga and manhwa that were cancelled and won't continue (Reading)
 - **🔞 18+ mark** — mark a title as 18+ in the detail modal, and hide marked titles with one button (Anime, Reading)
 - **Type filter** — Manga / Manhwa / Manhua, or Movie / Series
+- **🏁 Ended or ongoing** — in Reading, every title says which of the two it is: a known number of chapters means ended. Filter by it, or press **↻ Check ended** to find out from AniList and MangaDex which ongoing titles have ended since you added them
 - **Filters and sorting** — by genre, year range, and minimum rating; they cover the whole tab, not only what is loaded, and search results too
 - **🔍 Grouped search** — search results organized by list with color-coded headers
 - **📊 Favorites stay in step** — a title and its Favorites entry share the name, rating, poster, and all other fields, and deleting the title removes both. Remakes with the same name are told apart by year

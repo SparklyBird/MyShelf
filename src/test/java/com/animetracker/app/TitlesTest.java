@@ -185,11 +185,11 @@ class TitlesTest extends RunningApp {
 
     @ParameterizedTest
     @CsvSource(delimiter = '|', nullValues = "-", value = {"-|New Old Plain", "genres=Экшен|New Old", "genres=Драма,Спорт|Old", "genres=Экше|-", "yearFrom=2000|New", "yearTo=2000|Old",
-            "yearFrom=1942&yearTo=1942|Old", "minRating=4|New", "minRating=0|New Old Plain", "noImage=true|Old Plain", "genres=Экшен&yearTo=1990&minRating=2|Old", "genres=Экшен&minRating=5|-"})
+            "yearFrom=1942&yearTo=1942|Old", "minRating=4|New", "minRating=0|New Old Plain", "noImage=true|Old Plain", "ended=true|New", "ended=false|Old Plain", "ended=|New Old Plain", "genres=Экшен&yearTo=1990&minRating=2|Old", "genres=Экшен&minRating=5|-"})
     void filtersWorkOnTheWholeTabAndOnASearch(String filter, String expected) {
         add("Plain", "WATCHING");
         add("Old", "WATCHING", "year", 1942, "rating", 3, "genres", List.of("Экшен", "Драма"));
-        add("New", "WATCHING", "year", 2020, "rating", 4, "genres", List.of("Экшен"), "imagePath", "https://example.com/a.jpg");
+        add("New", "WATCHING", "year", 2020, "rating", 4, "genres", List.of("Экшен"), "imagePath", "https://example.com/a.jpg", "episodeCount", 12);
         String options = filter == null ? "" : "&" + filter;
         List<String> names = expected == null ? List.of() : List.of(expected.split(" "));
 
@@ -238,6 +238,16 @@ class TitlesTest extends RunningApp {
         Answer answer = get("/api/anime/search?q=" + encoded(query));
         assertThat(answer.status()).as(answer.text()).isEqualTo(200);
         assertThat(names(answer.json())).containsExactly("Начало " + query + " конец");
+    }
+
+    /** Names from the web often have curly apostrophes, keyboards type plain ones. */
+    @Test
+    void anApostropheIsFoundInEitherForm() {
+        add("I’m Not the Hero", "WATCHED");
+        add("It's Fine", "WATCHED", "japaneseName", "Don’t Worry");
+        for (String query : List.of("i'm not", "I’M NOT")) assertThat(found(query)).as(query).containsExactly("I’m Not the Hero");
+        for (String query : List.of("it's", "it’s", "don't", "don’t")) assertThat(found(query)).as(query).containsExactly("It's Fine");
+        assertThat(post("/api/anime/bulk", List.of(title("I'm not the hero", "WATCHED"), title("It’s Fine", "WATCHED"))).json()).as("the same titles").isEmpty();
     }
 
     private List<String> found(String query) {

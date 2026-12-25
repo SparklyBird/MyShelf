@@ -13,7 +13,7 @@ test('the detail window shows everything', async ({ page, app }) => {
   await expect(page.locator('#detailJapanese')).toHaveText('Naruto');
   await expect(page.locator('#detailStatusBadge')).toHaveText('Finished');
   await expect(page.locator('#detailYear')).toHaveText('2002');
-  await expect(page.locator('#detailEpisodes')).toHaveText('0 / 220 ep.');
+  await expect(page.locator('#detailEpisodes')).toHaveText('220 / 0 ep.');
   await expect(page.locator('#detailGenres')).toHaveText('Экшен');
   await expect(page.locator('#detailSynopsis')).toHaveText('Line 1\n<b>Line 2</b>');
   await expect(page.locator('#detailImg')).toHaveAttribute('src', 'https://images.example/a.jpg');
