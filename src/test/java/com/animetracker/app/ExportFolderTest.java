@@ -20,6 +20,7 @@ import java.util.Map;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 
 /** Exports saved straight into a folder of this computer. */
 class ExportFolderTest extends RunningApp {
@@ -102,7 +103,7 @@ class ExportFolderTest extends RunningApp {
 
         assertThat(check(wanted, true).json().get("exists").asBoolean()).isTrue();
         assertThat(check(wanted, false).json().get("exists").asBoolean()).isTrue();
-        assertThat(filesIn(wanted)).as("nothing is left from the check").isEmpty();
+        await().untilAsserted(() -> assertThat(filesIn(wanted)).as("nothing is left from the check").isEmpty());
     }
 
     @Test

@@ -1126,8 +1126,26 @@ function closeExportMenu() {
 function openExportFolder() {
   closeExportMenu();
   $('folderInput').value = exportFolder();
+  $('folderBrowse').classList.toggle('hidden', !navigator.userAgent.includes('Windows'));
   openModal('folderModal');
   $('folderInput').focus();
+}
+// The app opens Explorer: a page may do that too, but it would not learn the path
+let browseClicks = 0;
+async function browseFolder() {
+  const button = $('folderBrowse'), click = ++browseClicks;
+  const opening = busy => {
+    if (click !== browseClicks) return;   // a later click is waiting for its own window
+    button.disabled = busy;
+    button.textContent = busy ? 'Opening…' : 'Browse…';
+  };
+  opening(true);
+  setTimeout(opening, 3000, false);   // Explorer is there by now. Another click opens it again, in front
+  try {
+    const { folder } = await api('POST', '/api/exports/browse', { folder: $('folderInput').value });
+    if (folder) $('folderInput').value = folder;
+  } catch (e) { showError(e.message); }
+  opening(false);
 }
 async function saveExportFolder(create = false) {
   const typed = $('folderInput').value.trim();

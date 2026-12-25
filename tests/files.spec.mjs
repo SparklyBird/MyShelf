@@ -103,6 +103,71 @@ test('a wrong path is explained, and the old folder stays chosen', async ({ page
   await expect(page.locator('#exportFolderBtn')).toHaveText(`📁 Save to: ${app.folder}`);
 });
 
+test.describe('in Windows', () => {
+  test.use({ userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' });
+
+  test('a folder can be picked in Explorer', async ({ page, app }) => {
+    const windows = [], browse = page.locator('#folderBrowse'), path = page.locator('#folderInput');
+    await page.route('**/api/exports/browse', route => { windows.push(route); });   // nobody can click in a real one
+    const opened = async number => { await expect.poll(() => windows.length).toBe(number); return windows[number - 1]; };
+    await page.clock.install();
+    await page.goto(app.url);
+    await page.locator('#exportBtn').click();
+    await page.locator('#exportFolderBtn').click();
+    await path.fill('D:\\typed');
+
+    await browse.click();
+    const lost = await opened(1);
+    expect(lost.request().postDataJSON(), 'Explorer starts at the typed path').toEqual({ folder: 'D:\\typed' });
+    await expect(browse).toHaveText('Opening…');
+    await expect(browse).toBeDisabled();
+    await page.clock.fastForward(3000);
+    await browse.click();
+    const second = await opened(2);
+    await lost.fulfill({ json: { folder: '' } });   // the app closes the first window
+    await expect(browse, 'the second one is still opening').toHaveText('Opening…');
+    await second.fulfill({ json: { folder: app.folder } });
+    await expect(path).toHaveValue(app.folder);
+    await expect(browse).toHaveText('Browse…');
+
+    await browse.click();
+    await (await opened(3)).fulfill({ json: { folder: '' } });   // Cancel
+    await expect(browse).toBeEnabled();
+    await expect(path).toHaveValue(app.folder);
+    await browse.click();
+    await (await opened(4)).fulfill({ status: 400, json: { error: 'Explorer did not open. Paste the path instead' } });
+    await expect(toast(page)).toHaveText('Explorer did not open. Paste the path instead');
+    await expect(browse).toBeEnabled();
+    await expect(path).toHaveValue(app.folder);
+
+    await page.locator('#folderModal .btn-primary').click();
+    await expect(toast(page)).toHaveText(`Exports are now saved to ${app.folder}`);
+  });
+
+  test('path and Browse fit into a narrow window', async ({ page, app }) => {
+    await page.setViewportSize({ width: 360, height: 700 });
+    await page.goto(app.url);
+    await page.locator('#exportBtn').click();
+    await page.locator('#exportFolderBtn').click();
+    const path = await page.locator('#folderInput').boundingBox(), browse = await page.locator('#folderBrowse').boundingBox();
+    expect(path.width).toBeGreaterThan(150);
+    expect(browse.x, 'next to the path').toBeGreaterThan(path.x + path.width);
+    expect(browse.x + browse.width).toBeLessThanOrEqual(360);
+  });
+});
+
+test.describe('without Windows', () => {
+  test.use({ userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)' });
+
+  test('there is no Explorer, so the path is typed', async ({ page, app }) => {
+    await page.goto(app.url);
+    await page.locator('#exportBtn').click();
+    await page.locator('#exportFolderBtn').click();
+    await expect(page.locator('#folderInput')).toBeFocused();
+    await expect(page.locator('#folderBrowse')).toBeHidden();
+  });
+});
+
 test('a page opened from another computer offers downloads only', async ({ page, app }) => {
   await page.route('http://other-computer/**', async route => route.fulfill({ response: await route.fetch({ url: route.request().url().replace('http://other-computer', app.url) }) }));
   await page.goto('http://other-computer/');

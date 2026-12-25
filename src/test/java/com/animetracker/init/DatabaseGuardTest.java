@@ -1,9 +1,9 @@
 package com.animetracker.init;
 
+import com.animetracker.TestFolder;
 import com.animetracker.init.DatabaseGuard.Recovery;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -19,13 +19,12 @@ import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.awaitility.Awaitility.await;
 
 /** Works with real H2 files in a temporary folder. */
 class DatabaseGuardTest {
 
-    @TempDir
-    Path folder;
-
+    private final Path folder = TestFolder.create();
     private Path database, backups;
     private String url;
 
@@ -125,7 +124,7 @@ class DatabaseGuardTest {
 
         assertThat(problem()).startsWith("RESTORE ACCEPT CLOSE\n").contains("Last time it had 40 titles. Now it has 0 titles");
         assertThat(saved()).containsExactly(40L);
-        assertThat(files("copying")).isEmpty();
+        await().untilAsserted(() -> assertThat(files("copying")).isEmpty());   // Windows lists a deleted file until nobody reads it
         assertThat(database).exists();
         assertThat(count()).isZero();
         assertThat(emptied).isNotEmpty();
@@ -248,6 +247,7 @@ class DatabaseGuardTest {
 
         guard(Recovery.STOP).beforeStart();
 
+        await().until(() -> files("backup_").size() <= 16);
         List<String> kept = files("backup_");
         // today's, then 5 newest in all, then the last one of each day for 14 days
         assertThat(kept).hasSize(16).contains("backup_2020-01-20_10-00-00_40-titles.mv.db", "backup_2020-01-08_12-00-00_40-titles.mv.db")

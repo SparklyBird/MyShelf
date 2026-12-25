@@ -14,6 +14,7 @@ import java.util.Map;
 import java.util.stream.Collectors;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 
 /** Uploaded images: saved, shown, replaced, and cleaned up. */
 class PostersTest extends RunningApp {
@@ -75,9 +76,9 @@ class PostersTest extends RunningApp {
         JsonNode title = add("Наруто", "WATCHING");
         uploadTo(title, "a.png", "image/png", IMAGE);
         uploadTo(title, "b.png", "image/png", IMAGE);
-        assertThat(uploadedFiles()).hasSize(before + 1);
+        await().untilAsserted(() -> assertThat(uploadedFiles()).hasSize(before + 1));   // Windows lists a deleted file until nobody reads it
         delete("/api/anime/" + title.get("id"));
-        assertThat(uploadedFiles()).hasSize(before);
+        await().untilAsserted(() -> assertThat(uploadedFiles()).hasSize(before));
     }
 
     @Test

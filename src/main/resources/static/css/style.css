@@ -116,6 +116,9 @@ body {
 .export-dropdown button:hover { background: var(--border); color: var(--text); }
 #exportMenu { width: max-content; max-width: 280px; }
 .export-dropdown .export-folder { border-top: 1px solid var(--border); overflow-wrap: anywhere; }
+.folder-row { display: flex; gap: .5rem; }
+.folder-row input { flex: 1; min-width: 0; }
+.folder-row button { min-width: 6.4rem; white-space: nowrap; }
 
 .btn-filter {
   display: flex; align-items: center; gap: .35rem;

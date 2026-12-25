@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title>Anime Tracker</title>
   <link rel="icon" href="/favicon.ico"/>
-  <link rel="stylesheet" href="/css/style.css?v=58"/>
+  <link rel="stylesheet" href="/css/style.css?v=59"/>
 </head>
 <body>
 
@@ -333,8 +333,10 @@
     </div>
     <div class="field-row">
       <label for="folderInput">Save exports to</label>
-      <input id="folderInput" type="text" placeholder="Paste the path of a folder…" autocomplete="off" spellcheck="false" onkeydown="if (event.key === 'Enter') saveExportFolder()"/>
-      <p class="lang-note">Used by all trackers. Leave it empty for Downloads. No file gets replaced: a second export is saved as “anime-tracker (1).xlsx”.</p>
+      <div class="folder-row">
+        <input id="folderInput" type="text" placeholder="Downloads" autocomplete="off" spellcheck="false" onkeydown="if (event.key === 'Enter') saveExportFolder()"/>
+        <button id="folderBrowse" class="btn-ghost" onclick="browseFolder()">Browse…</button>
+      </div>
     </div>
     <div class="modal-footer">
       <button class="btn-ghost" onclick="closeModal('folderModal')">Cancel</button>
@@ -394,7 +396,7 @@
 
 <script src="/js/lang.js?v=4"></script>
 <script src="/js/tabs.js?v=3"></script>
-<script src="/js/app.js?v=69"></script>
+<script src="/js/app.js?v=70"></script>
 <script src="/js/posters.js?v=4"></script>
 </body>
 </html>

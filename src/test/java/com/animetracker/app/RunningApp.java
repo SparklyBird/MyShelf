@@ -1,5 +1,6 @@
 package com.animetracker.app;
 
+import com.animetracker.TestFolder;
 import com.animetracker.repository.AnimeRepository;
 import com.animetracker.repository.TrackerTabRepository;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -20,7 +21,6 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -36,7 +36,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 abstract class RunningApp {
 
-    static final Path FOLDER = temporaryFolder();
+    static final Path FOLDER = TestFolder.create();
     static final Path UPLOADS = FOLDER.resolve("uploads");
     static final OutsideServices OUTSIDE = new OutsideServices();
     static final ObjectMapper JSON = new ObjectMapper();
@@ -55,20 +55,6 @@ abstract class RunningApp {
         settings.add("app.sources.shikimori", () -> OUTSIDE.address("moved") + "," + OUTSIDE.address("shikimori"));
         for (String source : List.of("tenrai", "anilist", "google-translate", "mangadex", "mangadex-covers", "tmdb")) {
             settings.add("app.sources." + source, () -> OUTSIDE.address(source));
-        }
-    }
-
-    private static Path temporaryFolder() {
-        try {
-            Path folder = Files.createTempDirectory("myshelf-test-");
-            Runtime.getRuntime().addShutdownHook(new Thread(() -> {
-                try (var files = Files.walk(folder)) {
-                    files.sorted(java.util.Comparator.reverseOrder()).forEach(file -> file.toFile().delete());
-                } catch (IOException ignored) { /* the system cleans its temporary folder */ }
-            }));
-            return folder;
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
         }
     }
 

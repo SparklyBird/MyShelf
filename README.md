@@ -73,7 +73,7 @@ Click the logo to switch. Each tracker has its own lists, counts, and accent col
 ### Import, export, and the rest
 
 - **Bulk import** — paste a plain text list of titles, or import an existing CSV / JSON / XLSX / TXT backup. Tables saved by Excel with semicolons or tabs work too
-- **Export** — save the current tracker as Excel (XLSX), CSV, JSON, or TXT at any time. Files go to the browser's Downloads, or to a folder you choose under **↓ Export → 📁 Save to**. Added tabs are part of every export and come back with an import; JSON and CSV also survive renamed built-in tabs
+- **Export** — save the current tracker as Excel (XLSX), CSV, JSON, or TXT at any time. Files go to the browser's Downloads, or to a folder you choose under **↓ Export → 📁 Save to**: paste its path, or pick it in Explorer with **Browse…** (Windows). Added tabs are part of every export and come back with an import; JSON and CSV also survive renamed built-in tabs
 - **Infinite scroll** — loads pages on demand, no pagination clicks
 - **Remembers your tracker** — after a refresh, reopens the tracker you were in and keeps your Hide 18+ choice
 - **⏻ Exit button** — gracefully shuts down the app from the browser, safely releasing the database file

@@ -3,6 +3,7 @@ package com.animetracker.controller;
 import com.animetracker.model.Category;
 import com.animetracker.service.AnimeService;
 import com.animetracker.service.ExportFolder;
+import com.animetracker.service.FolderDialog;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
@@ -32,6 +33,7 @@ public class ExportController {
     private static final Logger log = LoggerFactory.getLogger(ExportController.class);
 
     private final AnimeService animeService;
+    private final FolderDialog folderDialog;
 
     record FolderRequest(String folder, boolean create) {}
 
@@ -42,6 +44,12 @@ public class ExportController {
     public Map<String, Object> checkFolder(@RequestBody FolderRequest request) {
         Path folder = ExportFolder.parse(request.folder());
         return Map.of("folder", folder.toString(), "exists", ExportFolder.prepare(folder, request.create()));
+    }
+
+    /** Opens Explorer and answers when its window is closed. The folder is empty if none was chosen. */
+    @PostMapping("/browse")
+    public Map<String, String> browse(@RequestBody FolderRequest request) {
+        return Map.of("folder", folderDialog.choose(request.folder()));
     }
 
     @PostMapping
