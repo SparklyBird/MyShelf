@@ -439,9 +439,8 @@ body {
 .img-preview {
   width: 100%; aspect-ratio: 2/3; background: var(--card); border: 1px solid var(--border);
   border-radius: var(--radius); display: flex; align-items: center; justify-content: center;
-  color: var(--muted); font-size: .76rem; overflow: hidden; margin-bottom: .48rem;
+  color: var(--muted); font-size: .76rem; overflow: hidden; margin-bottom: .48rem; object-fit: cover;
 }
-.img-preview img { width: 100%; height: 100%; object-fit: cover; }
 .img-toggle { display: flex; gap: 1rem; margin-bottom: .42rem; }
 .img-toggle label { display: flex; align-items: center; gap: .3rem; color: var(--text2); font-size: .8rem; cursor: pointer; }
 .img-toggle input[type=radio] { accent-color: var(--accent); }

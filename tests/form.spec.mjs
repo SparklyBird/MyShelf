@@ -204,6 +204,19 @@ test('the preview shows what will be saved', async ({ page, app }) => {
   await expect(card(page, 'Наруто').locator('.item-poster img')).toHaveAttribute('src', 'https://images.example/b.jpg');
 });
 
+test('covers of sites that refuse to be shown on other pages', async ({ page, app }) => {
+  // such a site looks at the address of the page that asks
+  await page.route('https://strict.example/**', async route => (await route.request().allHeaders()).referer
+    ? route.fulfill({ status: 403 }) : route.fulfill({ contentType: 'image/png', body: PNG.buffer }));
+  await app.add('Наруто', 'WATCHING');
+  await page.goto(app.url);
+  await openEdit(page, 'Наруто');
+  await page.locator('#imgUrl').fill('https://strict.example/cover.png');
+  await expect(page.locator('#imgPreview')).toHaveJSProperty('naturalWidth', 1);
+  await save(page);
+  await expect(page.locator('.anime-item .item-poster img')).toHaveJSProperty('naturalWidth', 1);
+});
+
 test('changing the section takes the card out of the tab', async ({ page, app }) => {
   await app.addAll([{ russianName: 'Наруто' }, { russianName: 'Блич' }]);
   await page.goto(app.url);
