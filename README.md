@@ -55,7 +55,7 @@ Click the logo to switch. Each tracker has its own lists, counts, and accent col
 - **Movies & Series** — searches TMDB in any language
 - **🌐 Languages** — titles, descriptions, and genres in English, Russian, Chinese, Japanese, or Korean, chosen separately for each tracker
 - **⚡ Quick auto-fill** — one-click fill per card without opening any modal; fills only what is empty
-- **🖼️ Poster picker** — hover a poster and press **＋** to see other posters for the title (MyAnimeList, AniList, MangaDex volume covers, TMDB); hover one to enlarge it, click to use it
+- **🖼️ Poster picker** — hover a poster and press **＋** to see other posters for the title (MyAnimeList, AniList, TMDB, volume covers from MangaDex, and covers of seasons and volumes in many languages from MangaBaka); hover one to enlarge it, click to use it
 
 ### Organizing
 
@@ -128,7 +128,7 @@ With Maven, set the environment variable `APP_RECOVERY` to `restore` or `accept`
 
 The last two need the built app (`mvn package`) and [Node.js](https://nodejs.org/) 20 or newer. The page tests use the browser that is already installed: Edge on Windows, Chrome elsewhere.
 
-No test opens your own library or needs the internet: each one works in a temporary folder, and small copies of MyAnimeList, AniList, MangaDex, and TMDB answer the searches. All of them run on every push, the page tests on Windows and Linux.
+No test opens your own library or needs the internet: each one works in a temporary folder, and small copies of MyAnimeList, AniList, MangaDex, MangaBaka, and TMDB answer the searches. All of them run on every push, the page tests on Windows and Linux.
 
 ---
 
@@ -186,7 +186,7 @@ To add another language: page texts are in `lang.js`, genre names in `genres.jso
 | Backend | Spring Boot 3, Spring Data JPA |
 | Database | H2 (file-based, embedded) |
 | Frontend | Vanilla JS, HTML5, CSS3 |
-| APIs | Tenrai API (MAL wrapper), [Shikimori](https://shikimori.io/api/doc), [AniList GraphQL](https://anilist.gitbook.io/anilist-apiv2-docs/), [MangaDex](https://api.mangadex.org/docs/), [TMDB](https://developer.themoviedb.org/docs), Google Translate (free proxy) |
+| APIs | Tenrai API (MAL wrapper), [Shikimori](https://shikimori.io/api/doc), [AniList GraphQL](https://anilist.gitbook.io/anilist-apiv2-docs/), [MangaDex](https://api.mangadex.org/docs/), [MangaBaka](https://mangabaka.org/api), [TMDB](https://developer.themoviedb.org/docs), Google Translate (free proxy) |
 | Testing | JUnit 5, Mockito, Spring Boot Test, Playwright |
 | Build | Maven |
 | CI | GitHub Actions: Windows and Linux on Java 17 and 21, macOS on Java 21 |
@@ -225,7 +225,7 @@ tests/                        # The page in a real browser (Playwright)
 
 This product uses the TMDB API but is not endorsed or certified by TMDB.
 
-Anime data comes from MyAnimeList, Shikimori, and AniList. Manga, manhwa, and manhua data comes from AniList and MangaDex.
+Anime data comes from MyAnimeList, Shikimori, and AniList. Manga, manhwa, and manhua data comes from AniList and MangaDex, and more covers from [MangaBaka](https://mangabaka.org).
 
 ---
 

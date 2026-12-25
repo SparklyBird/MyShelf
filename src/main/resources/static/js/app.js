@@ -1082,7 +1082,7 @@ function fromTmdb(m) {
     images: { jpg: { image_url: m.poster_path ? `https://image.tmdb.org/t/p/w500${m.poster_path}` : '' } },
     synopsis: m.overview || '', synopsisLang: titleLang(), episodes: null,
     genres: [...new Set((m.genre_ids || []).flatMap(id => TMDB_GENRES[id] || []))],
-    kind: m.media_type === 'tv' ? 'SERIES' : 'MOVIE',
+    kind: m.media_type === 'tv' ? 'SERIES' : 'MOVIE', animated: (m.genre_ids || []).includes(16),
   };
 }
 

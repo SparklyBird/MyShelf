@@ -45,33 +45,72 @@ async function findAnimePosters(entry, name, names) {
   const media = ani?.data?.Page?.media || [];
   const labels = m => [m.title?.romaji, m.title?.english, m.title?.native];
   const match = media.find(m => sameTitle(mal ? [mal.title] : names, labels(m))) || (mal ? null : media[0]);
-  return { title: mal?.title || match?.title?.romaji || '',
-           posters: uniquePosters([...malPosters(pictures), ...(match ? aniListPosters(match) : [])]) };
+  const title = mal?.title || match?.title?.romaji || '';
+  const known = [match?.title?.native, match?.title?.english, title].filter(Boolean);
+  return { title, posters: uniquePosters([...malPosters(pictures), ...(match ? aniListPosters(match) : []),
+           ...(known.length ? await tmdbAnimePosters(known, match?.seasonYear || entry.year) : [])]) };
+}
+
+// TMDB has posters for whole shows only, so a second season finds nothing here
+async function tmdbAnimePosters(names, year) {
+  try {
+    const found = (await searchScreen(names[0])).filter(i => i.animated && sameTitle(names, [i.title_english, i.original]));
+    const item = found.find(i => i.year === year) || found[0];
+    return item ? await tmdbPosters(item) : [];
+  } catch { return []; }                          // no TMDB key, or no answer
+}
+
+// MangaBaka has covers of seasons and volumes in many languages. An id from another site is safer than a name
+async function mangaBakaPosters(ids, name, names) {
+  const ask = path => getJson(`/api/reading/mangabaka${path}`);
+  let series = null;
+  for (const [site, id] of ids) series ||= id ? (await ask(`/${site}/${id}`))?.data?.series?.[0] : null;
+  if (!series) {
+    const labels = s => [s.title, s.native_title, s.romanized_title, ...Object.values(s.secondary_titles || {}).flat().map(t => t.title)];
+    series = ((await ask(`?q=${encodeURIComponent(name)}`))?.data || []).find(s => sameTitle(names, labels(s)));
+  }
+  if (!series) return null;
+  const lists = await Promise.all(['season', 'other', 'volume'].map(type => ask(`/${series.id}/${type}`)));
+  const covers = lists.flatMap(list => list?.data || []).map(c => ({
+    thumb: c.image?.x250?.x1, full: c.image?.raw?.url, volume: c.type === 'volume' ? `${c.index}/${c.language}` : '',
+    tag: [{ season: `Season ${c.index || 1}`, volume: `Vol. ${c.index}` }[c.type] || 'MangaBaka', (c.language || '').toUpperCase()].filter(Boolean).join(' · ') }));
+  return { title: series.title, aniId: series.source?.anilist?.id, malId: series.source?.my_anime_list?.id,
+           posters: [{ thumb: series.cover?.x250?.x1, full: series.cover?.raw?.url, tag: 'MangaBaka' }, ...covers] };
 }
 
 async function findBookPosters(entry, name, names, typed) {
   const q = encodeURIComponent(name);
   const [ani, dex] = await Promise.all([getJson(`/api/reading/anilist?q=${q}`), getJson(`/api/reading/mangadex?q=${q}`)]);
-  if (!ani && !dex) throw new Error('Poster sources are unavailable');
   const books = (ani?.data?.Page?.media || []).map(m => ({ media: m, ...fromAniList(m) }));
-  const mangas = (dex?.data || []).map(m => ({ dexId: m.id, ...fromMangaDex(m) }));
+  const mangas = (dex?.data || []).map(m => ({ dexId: m.id, links: m.attributes?.links, ...fromMangaDex(m) }));
   const labels = i => [i.title_english, i.original, i.key, ...(i.names || []), ...Object.values(i.local || {})];
   // a MangaDex cover already says exactly which title it belongs to
   const knownId = typed ? null : entry.imagePath?.match(/mangadex\.org\/covers\/([0-9a-f-]{36})/)?.[1];
   let manga = mangas.find(m => m.dexId === knownId) || (knownId ? { dexId: knownId } : mangas.find(m => sameTitle(names, labels(m))));
   let book = books.find(b => sameTitle(names, labels(b)));
-  if (!manga && !book) { book = books[0]; if (!book) manga = mangas[0]; }
+  let baka = null;
+  if (!manga && !book) {
+    baka = await mangaBakaPosters([], name, names);                    // knows more names than the others
+    book = baka ? books.find(b => b.media.id === baka.aniId) : books[0];
+    if (!baka && !book) manga = mangas[0];
+  }
 
-  const [pictures, covers] = await Promise.all([
-    book?.media.idMal ? getJson(`/api/tenrai/pictures/manga/${book.media.idMal}`) : null,
-    manga ? getJson(`/api/reading/covers/${manga.dexId}`) : null]);
+  const aniId = book?.media.id || manga?.links?.al, malId = book?.media.idMal || manga?.links?.mal || baka?.malId;
+  const [pictures, covers, found] = await Promise.all([
+    malId ? getJson(`/api/tenrai/pictures/manga/${malId}`) : null,
+    manga ? getJson(`/api/reading/covers/${manga.dexId}`) : null,
+    baka || mangaBakaPosters([['anilist', aniId], ['my-anime-list', malId]], name, names)]);
+  baka = found;
+  if (!ani && !dex && !baka) throw new Error('Poster sources are unavailable');
   const dexPosters = (covers?.data || []).map(c => c.attributes || {}).map(a => {
     const url = `https://uploads.mangadex.org/covers/${manga.dexId}/${a.fileName}`;
-    return { thumb: `${url}.256.jpg`, full: `${url}.512.jpg`,
+    return { thumb: `${url}.256.jpg`, full: `${url}.512.jpg`, volume: `${a.volume}/${a.locale}`,
              tag: [a.volume ? `Vol. ${a.volume}` : 'MangaDex', (a.locale || '').toUpperCase()].filter(Boolean).join(' · ') };
   });
-  return { title: book?.title_english || manga?.title_english || entry.russianName || name,
-           posters: uniquePosters([...(book ? aniListPosters(book.media) : []), ...malPosters(pictures), ...dexPosters]) };
+  const more = (baka?.posters || []).filter(p => !p.volume || !dexPosters.some(d => d.volume === p.volume));
+  return { title: book?.title_english || manga?.title_english || baka?.title || entry.russianName || name,
+           posters: uniquePosters([...(book ? aniListPosters(book.media) : []), ...malPosters(pictures),
+                                   ...more.filter(p => !p.volume), ...dexPosters, ...more.filter(p => p.volume)]) };
 }
 
 async function findScreenPosters(entry, name, names) {
@@ -81,12 +120,15 @@ async function findScreenPosters(entry, name, names) {
   const pool = named.length ? named : rightKind;
   const item = pool.find(i => entry.year && i.year === entry.year) || pool[0];
   if (!item) return { title: '', posters: [] };
+  return { title: item.year ? `${item.title_english} (${item.year})` : item.title_english, posters: uniquePosters(await tmdbPosters(item)) };
+}
+
+async function tmdbPosters(item) {
   const data = await screenApi(`images/${item.type}/${item.id}?langs=${[...new Set([titleLang(), 'en', item.lang || 'en'])]}`);
   const order = l => l === titleLang() ? 0 : l === 'en' ? 1 : l ? 2 : 3;
-  const posters = (data.posters || []).slice().sort((a, b) => order(a.iso_639_1) - order(b.iso_639_1)).slice(0, 90)
+  return (data.posters || []).slice().sort((a, b) => order(a.iso_639_1) - order(b.iso_639_1)).slice(0, 90)
     .map(p => ({ thumb: `https://image.tmdb.org/t/p/w185${p.file_path}`, full: `https://image.tmdb.org/t/p/w500${p.file_path}`,
                  tag: p.iso_639_1 ? p.iso_639_1.toUpperCase() : 'No text' }));
-  return { title: item.year ? `${item.title_english} (${item.year})` : item.title_english, posters: uniquePosters(posters) };
 }
 
 async function findPosters(entry, typed) {

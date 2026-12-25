@@ -19,7 +19,7 @@ class App {
     if (!jar) throw new Error('No jar in target. Run "mvn package" first');
     this.outside = await new OutsideServices().start();
     this.folder = mkdtempSync(join(tmpdir(), 'myshelf-page-'));
-    const sources = ['tenrai', 'shikimori', 'anilist', 'google-translate', 'mangadex', 'mangadex-covers', 'tmdb']
+    const sources = ['tenrai', 'shikimori', 'anilist', 'google-translate', 'mangadex', 'mangadex-covers', 'mangabaka', 'tmdb']
       .map(name => `--app.sources.${name}=${this.outside.url}/${name}`);
     this.process = spawn(JAVA, ['-jar', join(TARGET, jar), '--server.port=0', '--tmdb.api.key=test-key', ...sources], { cwd: this.folder });
     this.closed = new Promise(done => this.process.once('exit', done));

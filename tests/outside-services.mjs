@@ -1,4 +1,4 @@
-// Small copies of MyAnimeList, Shikimori, AniList, MangaDex, TMDB, and Google Translate, with the answers in their real format.
+// Small copies of MyAnimeList, Shikimori, AniList, MangaDex, MangaBaka, TMDB, and Google Translate, with the answers in their real format.
 import { createServer } from 'node:http';
 
 export const PICTURE = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
@@ -25,8 +25,18 @@ const SCREEN = [
   { id: 289, type: 'movie', ru: 'Касабланка', en: 'Casablanca', original: 'Casablanca', date: '1942-11-26', genres: [18, 10749] },
   { id: 438631, type: 'movie', ru: 'Дюна', en: 'Dune', original: 'Dune', date: '2021-09-15', genres: [878, 12] },
   { id: 841, type: 'movie', ru: 'Дюна', en: 'Dune', original: 'Dune', date: '1984-12-14', genres: [878] },
+  { id: 303857, type: 'movie', ru: 'Атака титанов', en: 'Attack on Titan', original: '進撃の巨人', date: '2015-08-01', genres: [28] },   // with actors
+  { id: 1429, type: 'tv', ru: 'Атака титанов', en: 'Attack on Titan', original: '進撃の巨人', date: '2013-04-07', genres: [16, 10759], episodes: 25 },
+];
+const COVERS = [   // on MangaBaka, by the id on AniList
+  { id: 501, ani: 105398, title: 'Solo Leveling', native: '나 혼자만 레벨업', other: ['Only I Level Up', 'I Alone Got Stronger'],
+    images: ['season/1/ko', 'season/1/en', 'volume/1/ja', 'volume/1/de', 'volume_back/1/ko', 'banner/1/en'] },
+  { id: 502, title: 'Hidden Gem', native: '숨은 보석', other: ['Sumeun Boseok'], images: ['season/2/en'] },   // no other site has this one
 ];
 
+const bakaImage = name => ({ raw: { url: image(`baka ${name}`) }, x250: { x1: image(`baka ${name} small`) } });
+const bakaSeries = c => ({ id: c.id, title: c.title, native_title: c.native, romanized_title: null, secondary_titles: { en: c.other.map(title => ({ type: 'alternative', title, note: null })) },
+  cover: bakaImage(`${c.id}/${c.images[0]}`), source: { anilist: { id: c.ani || null }, my_anime_list: { id: null } } });
 const has = (query, ...names) => names.some(n => n && (n.toLowerCase().includes(query.toLowerCase()) || query.toLowerCase().includes(n.toLowerCase())));
 const image = name => `https://images.example/${encodeURIComponent(name)}.jpg`;
 
@@ -88,8 +98,14 @@ export class OutsideServices {
         search(q('title'));
         return { data: BOOKS.filter(b => has(q('title'), b.english, b.romaji, b.native, b.russian)).map(dexBook) };
       case 'mangadex-covers': return PICTURE;
+      case 'mangabaka': {
+        if (kind === 'source') { const found = COVERS.find(c => id === 'anilist' && c.ani === +part); return found && { data: { series: [bakaSeries(found)] } }; }
+        if (id === 'search') { search(q('q')); return { data: COVERS.filter(c => has(q('q'), c.title, c.native, ...c.other)).map(bakaSeries) }; }
+        return { data: COVERS.find(c => c.id === +id).images.map(i => i.split('/')).filter(([type]) => type === q('type'))
+          .map(([type, index, language]) => ({ type, index, language, image: bakaImage(`${id}/${type}/${index}/${language}`) })) };
+      }
       case 'tmdb': {
-        if (kind === 'search') { search(q('query')); return { results: SCREEN.filter(m => has(q('query'), m.ru, m.en)).map(m => tmdb(m, q('language'))) }; }
+        if (kind === 'search') { search(q('query')); return { results: SCREEN.filter(m => has(q('query'), m.ru, m.en, m.original)).map(m => tmdb(m, q('language'))) }; }
         const found = SCREEN.find(m => m.type === kind && m.id === +id);
         if (part === 'images') return { posters: ['ru', 'en', null].map(l => ({ iso_639_1: l, file_path: `/${id}-${l}.jpg` })) };
         return found && { ...tmdb(found, q('language')), number_of_episodes: found.episodes };

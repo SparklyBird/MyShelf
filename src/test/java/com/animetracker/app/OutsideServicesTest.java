@@ -16,6 +16,7 @@ class OutsideServicesTest extends RunningApp {
 
     @ParameterizedTest
     @CsvSource({"/api/tenrai/search,/tenrai/anime,q", "/api/tenrai/shikimori,/shikimori/animes,search", "/api/reading/mangadex,/mangadex/manga,title",
+            "/api/reading/mangabaka,/mangabaka/series/search,q",
             "/api/screen/search,/tmdb/search/multi,query"})
     void theWholeSearchTextArrives(String path, String outside, String parameter) {
         OUTSIDE.answers(200, "application/json", "{\"data\":\"Наруто\"}");
@@ -53,7 +54,8 @@ class OutsideServicesTest extends RunningApp {
     @ParameterizedTest
     @CsvSource({"/api/tenrai/details/7,/tenrai/anime/7", "/api/tenrai/pictures/anime/7,/tenrai/anime/7/pictures", "/api/tenrai/pictures/manga/7,/tenrai/manga/7/pictures",
             "/api/tenrai/anilist/details/7,/anilist", "/api/reading/covers/" + ID + ",/mangadex/cover", "/api/screen/details/tv/7,/tmdb/tv/7",
-            "/api/screen/details/movie/7,/tmdb/movie/7", "/api/screen/images/tv/7,/tmdb/tv/7/images"})
+            "/api/screen/details/movie/7,/tmdb/movie/7", "/api/screen/images/tv/7,/tmdb/tv/7/images", "/api/reading/mangabaka/anilist/7,/mangabaka/source/anilist/7",
+            "/api/reading/mangabaka/my-anime-list/7,/mangabaka/source/my-anime-list/7", "/api/reading/mangabaka/7/season,/mangabaka/series/7/images"})
     void detailsComeFromTheRightPlace(String path, String outside) {
         assertThat(get(path).status()).isEqualTo(200);
         assertThat(OUTSIDE.last().path()).isEqualTo(outside);
@@ -62,7 +64,7 @@ class OutsideServicesTest extends RunningApp {
     @ParameterizedTest
     @ValueSource(strings = {"/api/tenrai/search?q=a", "/api/tenrai/shikimori?q=a", "/api/tenrai/details/7", "/api/tenrai/pictures/anime/7", "/api/tenrai/anilist/search?q=a",
             "/api/tenrai/anilist/details/7", "/api/reading/anilist?q=a", "/api/reading/mangadex?q=a", "/api/reading/covers/" + ID, "/api/screen/search?q=a",
-            "/api/screen/details/tv/7", "/api/screen/images/tv/7"})
+            "/api/screen/details/tv/7", "/api/screen/images/tv/7", "/api/reading/mangabaka?q=a", "/api/reading/mangabaka/anilist/7", "/api/reading/mangabaka/7/volume"})
     void aServiceThatFailsIsReportedAsUnavailable(String path) {
         for (int status : new int[]{404, 429, 500}) {
             OUTSIDE.answers(status, "text/html", "<h1>error</h1>");
@@ -81,7 +83,7 @@ class OutsideServicesTest extends RunningApp {
 
     @Test
     void servicesThatAskForItGetAUserAgent() {
-        for (String path : new String[]{"/api/tenrai/shikimori?q=a", "/api/reading/mangadex?q=a", "/api/reading/cover/" + ID + "/a.jpg"}) {
+        for (String path : new String[]{"/api/tenrai/shikimori?q=a", "/api/reading/mangadex?q=a", "/api/reading/mangabaka?q=a", "/api/reading/cover/" + ID + "/a.jpg"}) {
             get(path);
             assertThat(OUTSIDE.last().userAgent()).as(path).startsWith("AnimeTracker/");
         }
@@ -118,7 +120,8 @@ class OutsideServicesTest extends RunningApp {
     @Test
     void nothingElseCanBeFetchedThroughTheApp() {
         for (String path : new String[]{"/api/reading/cover/not-an-id/a.jpg", "/api/reading/cover/" + ID + "/a.html", "/api/reading/cover/" + ID + "/..%2Fa.jpg",
-                "/api/reading/covers/not-an-id", "/api/tenrai/details/abc", "/api/screen/details/tv/abc"}) {
+                "/api/reading/covers/not-an-id", "/api/tenrai/details/abc", "/api/screen/details/tv/abc",
+                "/api/reading/mangabaka/anilist/abc", "/api/reading/mangabaka/kitsu/7", "/api/reading/mangabaka/7/banner"}) {
             assertThat(get(path).status()).as(path).isIn(400, 404);
         }
         assertThat(OUTSIDE.requests).isEmpty();

@@ -53,7 +53,7 @@ abstract class RunningApp {
         settings.add("app.backup-dir", () -> FOLDER.resolve("backups").toString());
         settings.add("tmdb.api.key", () -> "test-key");
         settings.add("app.sources.shikimori", () -> OUTSIDE.address("moved") + "," + OUTSIDE.address("shikimori"));
-        for (String source : List.of("tenrai", "anilist", "google-translate", "mangadex", "mangadex-covers", "tmdb")) {
+        for (String source : List.of("tenrai", "anilist", "google-translate", "mangadex", "mangadex-covers", "mangabaka", "tmdb")) {
             settings.add("app.sources." + source, () -> OUTSIDE.address(source));
         }
     }

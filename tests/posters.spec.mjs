@@ -10,7 +10,7 @@ async function openFromCard(page, name) {
   await expect(picker(page)).toBeVisible();
 }
 
-for (const [category, name, found] of [['ANIME', 'Атака титанов', 3], ['READING', 'Solo Leveling', 6], ['SCREEN', 'Касабланка', 3]]) {
+for (const [category, name, found] of [['ANIME', 'Атака титанов', 6], ['READING', 'Solo Leveling', 9], ['SCREEN', 'Касабланка', 3]]) {
   test(`${category}: another poster is one click away`, async ({ page, app }) => {
     const old = 'https://images.example/old.jpg';
     await app.add(name, 'WATCHED', { category, imagePath: old });
@@ -97,6 +97,42 @@ test('a new title without a name asks what to look for', async ({ page, app }) =
   await page.keyboard.type('Frieren');
   await page.keyboard.press('Enter');
   await expect(tiles(page).first()).toBeVisible();
+});
+
+test('covers of seasons and of other languages come from MangaBaka', async ({ page, app }) => {
+  await app.add('Solo Leveling', 'WATCHING', { category: 'READING' });
+  await app.add('Hidden Gem', 'WATCHING', { category: 'READING' });
+  await page.goto(app.url);
+  await openTracker(page, 'READING');
+  await openFromCard(page, 'Solo Leveling');
+  await expect(tiles(page).locator('span'), 'no banners, no backs, and volume 1 in Japanese once')
+    .toHaveText(['AniList', 'MAL', 'MAL', 'Season 1 · KO', 'Season 1 · EN', 'Vol. 1 · JA', 'Vol. 2 · JA', 'Vol. 3 · JA', 'Vol. 1 · DE']);
+  await page.keyboard.press('Escape');
+  await openFromCard(page, 'Hidden Gem');         // a title that no other source knows
+  await expect(note(page)).toHaveText('Hidden Gem · 1 found');
+  await tiles(page).first().click();
+  await expect.poll(async () => (await app.title('Hidden Gem', 'READING')).imagePath).toContain('baka');
+});
+
+test('a name that only MangaBaka knows leads to the right title', async ({ page, app }) => {
+  await app.add('Under One Roof', 'WATCHING', { category: 'READING', japaneseName: 'I Alone Got Stronger' });
+  await page.goto(app.url);
+  await openTracker(page, 'READING');
+  await openFromCard(page, 'Under One Roof');
+  await expect(tiles(page).filter({ hasText: 'Season 1 · EN' })).toBeVisible();
+});
+
+test('the picker works without MangaBaka and TMDB', async ({ page, app }) => {
+  for (const service of ['mangabaka', 'tmdb']) app.outside.down.add(service);
+  await app.add('Атака титанов', 'WATCHING');
+  await app.add('Solo Leveling', 'WATCHING', { category: 'READING' });
+  await page.goto(app.url);
+  await openFromCard(page, 'Атака титанов');
+  await expect(note(page)).toContainText('3 found');
+  await page.keyboard.press('Escape');
+  await openTracker(page, 'READING');
+  await openFromCard(page, 'Solo Leveling');
+  await expect(note(page)).toContainText('6 found');
 });
 
 test('sources that are down are reported', async ({ page, app }) => {

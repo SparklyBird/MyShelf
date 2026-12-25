@@ -12,7 +12,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 
-/** Stands in for MyAnimeList, Shikimori, AniList, MangaDex, TMDB, and Google Translate, so no test needs the internet. */
+/** Stands in for MyAnimeList, Shikimori, AniList, MangaDex, MangaBaka, TMDB, and Google Translate, so no test needs the internet. */
 final class OutsideServices {
 
     record Request(String method, String path, String rawQuery, String userAgent, String authorization, String body) {
