@@ -15,20 +15,23 @@ Track what you're watching or reading, finished, dropped, or plan to start — w
 
 ### **Main list view:**
 
-<img width="487" height="354" alt="image" src="https://github.com/user-attachments/assets/70479b43-825b-49c4-bc75-b9d8038b26df" />
+#### **Tabs:**
+<img width="243" height="177" alt="image" src="https://github.com/user-attachments/assets/70479b43-825b-49c4-bc75-b9d8038b26df" />
 
-<img width="3839" height="2068" alt="image" src="https://github.com/user-attachments/assets/d4d2ab0b-a5fc-43f9-a25c-d9da7fa1ea73" />
+#### **Anime Main list view:**
+<img width="640" height="345" alt="image" src="https://github.com/user-attachments/assets/d4d2ab0b-a5fc-43f9-a25c-d9da7fa1ea73" />
 
-<img width="3839" height="2067" alt="image" src="https://github.com/user-attachments/assets/45d94ce1-1bef-4b43-90f7-093e35f89559" />
+#### **Reading Main list view:**
+<img width="640" height="345" alt="image" src="https://github.com/user-attachments/assets/45d94ce1-1bef-4b43-90f7-093e35f89559" />
 
 
 ### **Detail modal:**
 
-<img width="3839" height="2064" alt="image" src="https://github.com/user-attachments/assets/5a655bf9-22af-4202-9475-e15688a4e244" />
+<img width="640" height="345" alt="image" src="https://github.com/user-attachments/assets/5a655bf9-22af-4202-9475-e15688a4e244" />
 
 ### **Edit modal with MAL search:**
 
-<img width="3839" height="2073" alt="image" src="https://github.com/user-attachments/assets/1c83eda9-139d-4dd8-8a27-fb5a8e7e1252" />
+<img width="640" height="345" alt="image" src="https://github.com/user-attachments/assets/1c83eda9-139d-4dd8-8a27-fb5a8e7e1252" />
 
 ---
 
