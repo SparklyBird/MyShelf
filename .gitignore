@@ -15,6 +15,12 @@ data/
 # ── Uploaded images (personal data) ──────────────────────
 uploads/
 
+# ── Exported lists (personal data), in any folder ─────────
+*-tracker*.xlsx
+*-tracker*.csv
+*-tracker*.json
+*-tracker*.txt
+
 # ── Launcher scripts (documented in README instead) ───────
 *.bat
 *.sh

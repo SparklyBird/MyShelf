@@ -121,7 +121,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     el.addEventListener('click', e => { if (e.target === el && pressedOn === el) closeModal(el.id); }));
   document.addEventListener('keydown', e => {
     if (e.key === 'Escape') {   // the window on top only
-      const open = ['confirmDialog','langModal','bulkModal','editModal','detailModal'].find(id => !$(id).classList.contains('hidden'));
+      const open = ['confirmDialog','langModal','folderModal','bulkModal','editModal','detailModal'].find(id => !$(id).classList.contains('hidden'));
       if (open) closeModal(open);
     }
     if (e.key === 'Enter' && e.target.id === 'tenraiInput') doTenraiSearch();
@@ -1107,14 +1107,48 @@ async function addDetails(item) {
 }
 
 // ─── EXPORT / IMPORT ──────────────────────────────────────
+// A page can only put files into the browser's downloads. With a folder chosen, the app itself saves them there.
+const exportFolder = () => loadPref('exportFolder') || '';
+
 function toggleExportMenu() {
-  document.getElementById('exportMenu').classList.toggle('hidden');
+  $('exportFolderName').textContent = exportFolder() || 'Downloads';
+  $('exportFolderBtn').classList.toggle('hidden', !['localhost', '127.0.0.1', '[::1]'].includes(location.hostname));   // the folder is on the app's computer
+  const menu = $('exportMenu');
+  menu.style.right = '';
+  menu.classList.toggle('hidden');
+  const { left } = menu.getBoundingClientRect();
+  if (left < 0) menu.style.right = `${left - 8}px`;   // in a narrow window the button can be on the left
 }
 function closeExportMenu() {
   document.getElementById('exportMenu').classList.add('hidden');
 }
+
+function openExportFolder() {
+  closeExportMenu();
+  $('folderInput').value = exportFolder();
+  openModal('folderModal');
+  $('folderInput').focus();
+}
+async function saveExportFolder(create = false) {
+  const typed = $('folderInput').value.trim();
+  try {
+    const { folder, exists } = typed ? await api('POST', '/api/exports/folder', { folder: typed, create }) : { folder: '', exists: true };
+    if (!exists) return askFirst(`There is no folder<br><strong>${esc(folder)}</strong>`, 'Create it', () => saveExportFolder(true));
+    savePref('exportFolder', folder);
+    closeModal('folderModal');
+    showToast(`Exports are now saved to ${folder || 'Downloads'}`, 'success');
+  } catch (e) { showError(e.message); }
+}
+
 async function exportList(format) {
   closeExportMenu();
+  let problem = '';
+  if (exportFolder()) {
+    try {
+      const { file } = await api('POST', '/api/exports', { folder: exportFolder(), format, category: S.category, genres: genreLang() });
+      return showToast(`Saved as ${file}`, 'success');
+    } catch (e) { problem = e.message; }
+  }
   try {
     const res=await fetch(`/api/anime/export/${format}?category=${S.category}&genres=${genreLang()}`);
     if(!res.ok) throw new Error(`HTTP ${res.status}`);   // fetch does not throw on 4xx/5xx
@@ -1123,7 +1157,8 @@ async function exportList(format) {
     const a=document.createElement('a');
     a.href=url; a.download=`${isScreen() ? 'movies-series' : S.category.toLowerCase()}-tracker.${format}`; a.click();
     URL.revokeObjectURL(url);
-    showToast('Exported!','success');
+    if (problem) showError(`${problem}. This export went to Downloads`);
+    else showToast('Exported!','success');
   } catch { showError('Export failed'); }
 }
 async function importList(event) {
@@ -1317,7 +1352,7 @@ function showToast(msg, type) {
   t.textContent = msg;
   t.className = `toast show ${type === 'success' ? 'toast-success' : type === 'error' ? 'toast-error' : ''}`;
   clearTimeout(t._hideTimer);
-  t._hideTimer = setTimeout(() => { t.className = 'toast hidden'; }, type === 'error' ? 6000 : 3000);   // a reason takes longer to read
+  t._hideTimer = setTimeout(() => { t.className = 'toast hidden'; }, type === 'error' || msg.length > 50 ? 6000 : 3000);   // a reason or a path takes longer to read
 }
 function showError(msg) { showToast(msg, 'error'); }
 

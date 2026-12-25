@@ -60,6 +60,22 @@ for (const width of [1280, 1000, 800]) {
   });
 }
 
+test('the export menu stays inside the window, wherever its button is', async ({ page, app }) => {
+  await page.addInitScript(() => localStorage.setItem('exportFolder', 'F:\\a folder\\with a long name\\for all exports'));
+  await page.goto(app.url);
+  for (const category of ['READING', 'SCREEN', 'ANIME']) {
+    await openTracker(page, category);
+    for (let width = 340; width <= 1000; width += 60) {
+      await page.setViewportSize({ width, height: 700 });
+      await page.locator('#exportBtn').click();
+      const box = await page.locator('#exportMenu').boundingBox();
+      expect(box.x, `${category}, ${width} pixels`).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width, `${category}, ${width} pixels`).toBeLessThanOrEqual(width);
+      await page.locator('#exportBtn').click();
+    }
+  }
+});
+
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true });
 
@@ -93,6 +109,7 @@ test.describe('on a phone', () => {
       await reachable('#detailModal .modal-close', '#detailModal .poster-btn', '#detailRussian', '#detailEditBtn', '#detailDeleteBtn', '#detailMoveSelect');
       if (category !== 'SCREEN') await reachable('#detailAdultBtn');
       await page.locator('#detailEditBtn').click();
+      await expect(page.locator('#editModal')).toBeVisible();
       await fits('the form');
       await reachable('#editModal .modal-close', '#fRussianName', '#fYear', '#formStars', '#genreGrid', '#fDescription', '#tenraiInput', '#tenraiBtn');
       await page.locator('#editModal .modal-footer .btn-primary').scrollIntoViewIfNeeded();
@@ -103,6 +120,13 @@ test.describe('on a phone', () => {
       await fits('the languages');
       await reachable('#langModal .modal-close', 'select[data-lang="ANIME_text"]');
       await page.locator('#langModal .modal-close').click();
+      await page.evaluate(() => localStorage.setItem('exportFolder', `F:\\${'very long folder name\\'.repeat(6)}`));
+      await page.locator('#exportBtn').click();
+      await fits('the export menu');
+      await reachable('#exportMenu', '#exportFolderBtn');
+      await page.locator('#exportFolderBtn').click();
+      await reachable('#folderInput', '#folderModal .btn-primary');
+      await page.locator('#folderModal .modal-close').click();
       await page.getByText('≡ Paste list').click();
       await reachable('#bulkText', '#bulkModal .btn-primary');
     });

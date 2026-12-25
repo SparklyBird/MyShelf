@@ -114,6 +114,8 @@ body {
   color: var(--text2); font-size: .82rem; cursor: pointer; font-family: inherit;
 }
 .export-dropdown button:hover { background: var(--border); color: var(--text); }
+#exportMenu { width: max-content; max-width: 280px; }
+.export-dropdown .export-folder { border-top: 1px solid var(--border); overflow-wrap: anywhere; }
 
 .btn-filter {
   display: flex; align-items: center; gap: .35rem;

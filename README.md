@@ -73,7 +73,7 @@ Click the logo to switch. Each tracker has its own lists, counts, and accent col
 ### Import, export, and the rest
 
 - **Bulk import** — paste a plain text list of titles, or import an existing CSV / JSON / XLSX / TXT backup. Tables saved by Excel with semicolons or tabs work too
-- **Export** — save the current tracker as Excel (XLSX), CSV, JSON, or TXT at any time. Added tabs are part of every export and come back with an import; JSON and CSV also survive renamed built-in tabs
+- **Export** — save the current tracker as Excel (XLSX), CSV, JSON, or TXT at any time. Files go to the browser's Downloads, or to a folder you choose under **↓ Export → 📁 Save to**. Added tabs are part of every export and come back with an import; JSON and CSV also survive renamed built-in tabs
 - **Infinite scroll** — loads pages on demand, no pagination clicks
 - **Remembers your tracker** — after a refresh, reopens the tracker you were in and keeps your Hide 18+ choice
 - **⏻ Exit button** — gracefully shuts down the app from the browser, safely releasing the database file
@@ -199,7 +199,7 @@ To add another language: page texts are in `lang.js`, genre names in `genres.jso
 src/
 ├── main/
 │   ├── java/com/animetracker/
-│   │   ├── controller/       # REST endpoints (Anime, Tabs, Tenrai, Reading, Screen, System)
+│   │   ├── controller/       # REST endpoints (Anime, Exports, Tabs, Tenrai, Reading, Screen, System)
 │   │   ├── service/          # Business logic
 │   │   ├── repository/       # Spring Data JPA
 │   │   ├── model/            # Titles, tabs, trackers

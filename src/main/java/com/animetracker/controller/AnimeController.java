@@ -9,7 +9,6 @@ import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
-import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -24,7 +23,6 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 
@@ -86,40 +84,12 @@ public class AnimeController {
     public ResponseEntity<byte[]> export(@PathVariable String format,
             @RequestParam(defaultValue = "ANIME") Category category,
             @RequestParam(defaultValue = "ru") String genres) {
-        String base = (category == Category.SCREEN ? "movies-series" : category.name().toLowerCase()) + "-tracker.";
         log.info("GET /api/anime/export/{}", format);
-
-        if ("xlsx".equalsIgnoreCase(format)) {
-            return ResponseEntity.ok()
-                    .contentType(MediaType.parseMediaType(
-                            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
-                    .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + base + "xlsx\"")
-                    .body(animeService.exportXlsx(category, genres));
-        }
-        String body;
-        try {
-            body = animeService.exportAll(format, category, genres);
-        } catch (IllegalArgumentException e) {
-            log.warn("Rejected export request: {}", e.getMessage());
-            return ResponseEntity.badRequest().build();
-        }
-
-        String lower = format.toLowerCase();
-        MediaType contentType;
-        if ("json".equals(lower)) {
-            contentType = MediaType.APPLICATION_JSON;
-        } else if ("csv".equals(lower)) {
-            contentType = MediaType.parseMediaType("text/csv; charset=UTF-8");
-            body = "\uFEFF" + body;   // BOM so Excel reads the Cyrillic titles correctly
-        } else {
-            contentType = MediaType.parseMediaType("text/plain; charset=UTF-8");
-        }
-
+        ExportFile file = ExportFile.of(animeService, format, category, genres);
         return ResponseEntity.ok()
-                .contentType(contentType)
-                .header(HttpHeaders.CONTENT_DISPOSITION,
-                        "attachment; filename=\"" + base + lower + "\"")
-                .body(body.getBytes(StandardCharsets.UTF_8));
+                .contentType(file.type())
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + file.name() + "\"")
+                .body(file.content());
     }
 
     @PostMapping("/import")
