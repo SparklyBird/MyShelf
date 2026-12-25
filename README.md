@@ -15,15 +15,20 @@ Track what you're watching or reading, finished, dropped, or plan to start — w
 
 ### **Main list view:**
 
-<img width="600" alt="Main list view" src="https://github.com/user-attachments/assets/7ec5e30f-14c7-41b6-88f0-1ce027cffebe" />
+<img width="487" height="354" alt="image" src="https://github.com/user-attachments/assets/70479b43-825b-49c4-bc75-b9d8038b26df" />
+
+<img width="3839" height="2068" alt="image" src="https://github.com/user-attachments/assets/d4d2ab0b-a5fc-43f9-a25c-d9da7fa1ea73" />
+
+<img width="3839" height="2067" alt="image" src="https://github.com/user-attachments/assets/45d94ce1-1bef-4b43-90f7-093e35f89559" />
+
 
 ### **Detail modal:**
 
-<img width="350" alt="Detail modal" src="https://github.com/user-attachments/assets/5868ae78-da67-413f-b65a-0df22249bf9c" />
+<img width="3839" height="2064" alt="image" src="https://github.com/user-attachments/assets/5a655bf9-22af-4202-9475-e15688a4e244" />
 
 ### **Edit modal with MAL search:**
 
-<img width="450" alt="Edit modal" src="https://github.com/user-attachments/assets/7cf3e741-9f8f-45db-bd49-2fd63bbddd69" />
+<img width="3839" height="2073" alt="image" src="https://github.com/user-attachments/assets/1c83eda9-139d-4dd8-8a27-fb5a8e7e1252" />
 
 ---
 
