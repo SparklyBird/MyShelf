@@ -126,3 +126,16 @@ test.describe('languages', () => {
     });
   });
 });
+
+test('a slow start holds clicks back until the page is ready', async ({ page, app }) => {
+  await page.route('**/api/tabs', async route => { await new Promise(done => setTimeout(done, 1500)); await route.continue(); });
+  await page.goto(app.url);
+  await page.locator('#addBtn').click();
+  await expect(page.locator('#editModal')).toBeVisible();
+  await expect(page.locator('#fStatus option')).not.toHaveCount(0);
+  await page.reload();
+  await page.locator('#searchInput').fill('nothing like that');
+  await expect(page.locator('#addBtn')).toBeEnabled();
+  await openTracker(page, 'READING');
+  await expect(tab(page, 'AXED')).toBeVisible();
+});

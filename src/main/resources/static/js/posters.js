@@ -143,36 +143,45 @@ async function findPosters(entry, typed) {
 
 // ─── EVERY PICTURE ONCE ───────────────────────────────────
 // Most sites have the same cover, only in another size. Small gray copies are enough to see that
-async function grayCopy(poster) {
+async function grayCopies(poster) {
   try {
     const src = coverSrc(poster.thumb || poster.full);
     // "reload", because the browser does not let anyone read the pixels of what an <img> has loaded before
     const res = await fetch(src, { cache: src.startsWith('/') ? 'default' : 'reload', signal: AbortSignal.timeout(4000) });
     const image = await createImageBitmap(await res.blob());
-    const canvas = new OffscreenCanvas(16, 24).getContext('2d');
-    canvas.imageSmoothingQuality = 'high';
-    canvas.drawImage(image, 0, 0, 16, 24);
-    const { data } = canvas.getImageData(0, 0, 16, 24);
-    const gray = Array.from({ length: 16 * 24 }, (_, i) => .3 * data[4 * i] + .59 * data[4 * i + 1] + .11 * data[4 * i + 2]);
-    const mean = gray.reduce((sum, v) => sum + v) / gray.length;
-    const contrast = Math.sqrt(gray.reduce((sum, v) => sum + (v - mean) ** 2, 0) / gray.length);
-    return contrast < 2 ? null : { width: image.width, pixels: gray.map(v => (v - mean) / contrast) };
+    // another shape comes from squeezing the picture or from cutting its edges, so there is a copy for each
+    const width = Math.min(image.width, image.height * 2 / 3), height = Math.min(image.height, image.width * 1.5);
+    const whole = grayPixels(image, 0, 0, image.width, image.height);
+    return whole && { width: image.width, whole, middle: grayPixels(image, (image.width - width) / 2, (image.height - height) / 2, width, height) };
   } catch { return null; }                        // no picture, or its site does not allow this. A plain area is no help either
 }
 
+function grayPixels(image, ...area) {
+  const canvas = new OffscreenCanvas(16, 24).getContext('2d');
+  canvas.imageSmoothingQuality = 'high';
+  canvas.drawImage(image, ...area, 0, 0, 16, 24);
+  const { data } = canvas.getImageData(0, 0, 16, 24);
+  const gray = Array.from({ length: 16 * 24 }, (_, i) => .3 * data[4 * i] + .59 * data[4 * i + 1] + .11 * data[4 * i + 2]);
+  const mean = gray.reduce((sum, v) => sum + v) / gray.length;
+  const contrast = Math.sqrt(gray.reduce((sum, v) => sum + (v - mean) ** 2, 0) / gray.length);
+  return contrast < 2 ? null : gray.map(v => (v - mean) / contrast);
+}
+
+const samePicture = (a, b) => alike(a.whole, b.whole) || !!a.middle && !!b.middle && alike(a.middle, b.middle);
+
 // The limits come from real covers. Another logo on the same drawing makes one of the 24 parts differ, and such a cover stays
-function samePicture(a, b) {
+function alike(a, b) {
   const parts = Array(24).fill(0);
   let likeness = 0;
-  a.pixels.forEach((v, i) => {
-    likeness += v * b.pixels[i] / a.pixels.length;
-    parts[Math.floor(i % 16 / 4) + 4 * Math.floor(i / 64)] += Math.abs(v - b.pixels[i]) / 16;
+  a.forEach((v, i) => {
+    likeness += v * b[i] / a.length;
+    parts[Math.floor(i % 16 / 4) + 4 * Math.floor(i / 64)] += Math.abs(v - b[i]) / 16;
   });
   return likeness > .952 && Math.max(...parts) < .45;
 }
 
 async function withoutDoubles(posters) {
-  const copies = await Promise.all(posters.slice(0, 24).map(grayCopy));   // doubles are among the first ones
+  const copies = await Promise.all(posters.slice(0, 24).map(grayCopies));   // doubles are among the first ones
   const kept = [];
   posters.forEach((poster, i) => {
     const copy = copies[i], width = poster.width || copy?.width || 0;

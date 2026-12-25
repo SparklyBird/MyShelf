@@ -122,13 +122,13 @@ test('a name that only MangaBaka knows leads to the right title', async ({ page,
   await expect(tiles(page).filter({ hasText: 'Season 1 · EN' })).toBeVisible();
 });
 
-/** A picture as a BMP file: a drawing with a logo below it. */
-function cover(width, drawing, logo) {
-  const height = Math.round(width * 1.5), row = Math.ceil(width * 3 / 4) * 4, file = Buffer.alloc(54 + row * height);
+/** A picture as a BMP file: a drawing with a logo below it. "more" is what it shows beyond the usual left and right edge. */
+function cover(width, drawing, logo, more = 0) {
+  const height = Math.round(width * 1.5 / (1 + 2 * more)), row = Math.ceil(width * 3 / 4) * 4, file = Buffer.alloc(54 + row * height);
   file.write('BM'); file.writeUInt32LE(file.length, 2); file.writeUInt32LE(54, 10); file.writeUInt32LE(40, 14);
   file.writeInt32LE(width, 18); file.writeInt32LE(height, 22); file.writeUInt16LE(1, 26); file.writeUInt16LE(24, 28);
   for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
-    const u = x / width, v = 1 - y / height;       // BMP starts with the lowest row
+    const u = (1 + 2 * more) * x / width - more, v = 1 - y / height;       // BMP starts with the lowest row
     const light = v > .75 ? 128 + 120 * Math.sign(Math.sin(u * logo)) : 128 + 100 * Math.sin(u * drawing) * Math.cos(v * drawing * 1.5);
     file.fill(Math.round(light), 54 + y * row + x * 3, 54 + y * row + x * 3 + 3);
   }
@@ -137,8 +137,8 @@ function cover(width, drawing, logo) {
 
 test('the same picture from several sites is shown once, the sharpest one', async ({ page, app }) => {
   const pictures = [[/old/, cover(100, 7, 12)], [/anilist/, cover(230, 7, 12)], [/121496%20small%201/, cover(225, 7, 12)], [/121496%20small%202/, cover(225, 11, 12)],
-    [/ko%20small|season%2F1%2Fko$/, cover(170, 7, 12)], [/en%20small/, cover(170, 7, 25)], [/de%20small/, cover(170, 15, 9)]];
-  await page.route('https://images.example/**', route => {
+    [/ko%20small|season%2F1%2Fko$/, cover(170, 7, 12)], [/en%20small/, cover(170, 7, 25)], [/de%20small/, cover(170, 15, 9)], [/reading\/cover\/.*vol3/, cover(256, 7, 12, .1)]];
+  await page.route(/images\.example|reading\/cover\//, route => {
     const found = pictures.find(([name]) => name.test(route.request().url()));
     return found ? route.fulfill({ contentType: 'image/bmp', headers: { 'Access-Control-Allow-Origin': '*' }, body: found[1] }) : route.fallback();
   });
@@ -147,15 +147,15 @@ test('the same picture from several sites is shown once, the sharpest one', asyn
   await openTracker(page, 'READING');
   await openFromCard(page, 'Solo Leveling');
   await expect(tiles(page).locator('span'), 'another drawing and another logo stay')
-    .toHaveText(['Current', 'Sharper', 'MAL', 'Season 1 · EN', 'Vol. 1 · JA', 'Vol. 2 · JA', 'Vol. 3 · JA', 'Vol. 1 · DE']);
-  await expect(note(page)).toContainText('7 found');
+    .toHaveText(['Current', 'Sharper', 'MAL', 'Season 1 · EN', 'Vol. 1 · JA', 'Vol. 2 · JA', 'Vol. 1 · DE']);   // volume 3 is the current one, only wider
+  await expect(note(page)).toContainText('6 found');
   await tiles(page).nth(1).click();
   await expect.poll(async () => (await app.title('Solo Leveling', 'READING')).imagePath).toContain('season%2F1%2Fko');
 
   await page.keyboard.press('Escape');
   await openFromCard(page, 'Solo Leveling');       // now the best one is the current one
   await expect(tiles(page).locator('span').nth(1)).toHaveText('MAL');
-  await expect(tiles(page)).toHaveCount(7);
+  await expect(tiles(page)).toHaveCount(6);
 });
 
 test('an image address can be pasted, and the web is one click away', async ({ page, app }) => {

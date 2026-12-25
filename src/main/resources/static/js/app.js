@@ -100,8 +100,6 @@ const $ = id => document.getElementById(id);
 
 // ─── INIT ─────────────────────────────────────────────────
 document.addEventListener('DOMContentLoaded', async () => {
-  await Promise.all([loadTabs(), loadGenreNames(), chooseFirstLanguages()]);
-  S.status = tabs()[0].code;
   setupSearch();
   $('sortSelect').addEventListener('change', e => { S.sort = e.target.value; refreshList(); });
   $('addBtn').addEventListener('click', openAddModal);
@@ -130,6 +128,10 @@ document.addEventListener('DOMContentLoaded', async () => {
   // Rating filter buttons
   document.querySelectorAll('.rating-filter-btn').forEach(btn =>
     btn.addEventListener('click', () => { F.minRating = parseInt(btn.dataset.rating); applyFilters(); }));
+
+  await Promise.all([loadTabs(), loadGenreNames(), chooseFirstLanguages()]);
+  S.status = tabs()[0].code;
+  document.body.inert = false;
   applyCategory();
   loadCounts();
   refreshList();
