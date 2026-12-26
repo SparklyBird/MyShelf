@@ -71,6 +71,11 @@ public class Anime {
     @ColumnDefault("false")
     private boolean adult;
 
+    /** Cancelled by its author or publisher, so it will never have a real ending. */
+    @Column(nullable = false)
+    @ColumnDefault("false")
+    private boolean axed;
+
     /** Reading only: MANGA, MANHWA or MANHUA. */
     @Column(length = 16)
     private String kind;

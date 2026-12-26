@@ -82,7 +82,7 @@ public class TabService {
     /** Every request that writes a status goes through here. Built-in codes fit any tracker, see {@link #tabs}. */
     void requireTab(Category category, String status) {
         if (status == null || status.isBlank()) fail("A title needs a tab");
-        if (KNOWN_NAMES.containsValue(status)) return;
+        if (KNOWN_NAMES.containsValue(status) && !AnimeStatus.AXED.equals(status)) return;
         if (tabs(category).stream().noneMatch(t -> t.getCode().equals(status))) {
             throw new IllegalArgumentException("There is no tab " + status);
         }
@@ -94,8 +94,7 @@ public class TabService {
         add(tabs, AnimeStatus.WATCHING, reading ? "Reading" : "Watching", "#00B4D8");
         add(tabs, AnimeStatus.WILL_WATCH, reading ? "Will Read" : "Will Watch", "#F77F00");
         add(tabs, AnimeStatus.WATCHED, "Finished", "#4CAF50");
-        if (reading) add(tabs, AnimeStatus.AXED, "Axed", "#94A3B8");
-        else         add(tabs, AnimeStatus.FAVORITE, "Favorite", "#FFD60A");
+        if (!reading) add(tabs, AnimeStatus.FAVORITE, "Favorite", "#FFD60A");
         add(tabs, AnimeStatus.DROPPED, "Dropped", "#EF233C");
         return tabs;
     }

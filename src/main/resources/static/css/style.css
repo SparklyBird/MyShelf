@@ -607,21 +607,24 @@ input[type=file] { color: var(--text2); padding: .3rem; }
 .cat-dropdown button:disabled { opacity: .4; cursor: default; }
 .cat-dropdown.hidden { display: none; }
 
-/* ── 18+ ── same colours as Delete; filled when the title is marked */
+/* ── 18+ AND AXED ── same colours as Delete; filled when the title is marked */
+.detail-marks { position: absolute; top: .9rem; right: .9rem; z-index: 2; display: grid; gap: .5rem; }
 .btn-adult {
-  position: absolute; top: .9rem; right: .9rem; width: 52px; height: 52px;
+  width: 52px; height: 52px;
   background: rgba(var(--accent-rgb),.12); color: var(--accent);
   border: 1px solid rgba(var(--accent-rgb),.3); border-radius: var(--radius);
-  font-weight: 700; font-size: 1rem; cursor: pointer; z-index: 2;
+  font-weight: 700; font-size: 1rem; cursor: pointer;
 }
 .btn-adult:hover { background: rgba(var(--accent-rgb),.28); }
 .btn-adult.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+#detailAxedBtn { font-size: .88rem; }   /* four letters */
 .modal-detail { position: relative; }
 .modal-detail .detail-info-col { padding-right: 3.5rem; }
 .badge-adult { margin-left: .5rem; padding: 0 .35rem; font-size: .7rem; color: var(--accent);
   border: 1px solid rgba(var(--accent-rgb),.5); border-radius: 4px; vertical-align: middle; }
 .ended { color: #4caf50; }
 .ongoing { color: #4db6e2; }
+.axed { color: var(--accent); }
 
 /* ── PER-CATEGORY THEMES ── Anime keeps the red defaults from :root */
 :root[data-category="READING"] {          /* Asura-style purples */

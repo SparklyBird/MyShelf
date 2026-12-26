@@ -19,5 +19,6 @@ public class AnimeRequest {
     private String imagePath;
     private Category category;
     private Boolean adult;
+    private Boolean axed;
     private String kind;
 }

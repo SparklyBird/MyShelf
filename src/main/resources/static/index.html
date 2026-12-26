@@ -6,7 +6,7 @@
   <meta name="referrer" content="same-origin"/>   <!-- some sites refuse covers when they see that another page shows them -->
   <title>Anime Tracker</title>
   <link rel="icon" href="/favicon.ico"/>
-  <link rel="stylesheet" href="/css/style.css?v=61"/>
+  <link rel="stylesheet" href="/css/style.css?v=62"/>
 </head>
 <body inert>   <!-- until app.js has the tabs, a click could only go wrong -->
 
@@ -52,11 +52,7 @@
       <option value="MANHWA">Manhwa</option>
       <option value="MANHUA">Manhua</option>
     </select>
-    <select id="endedSelect" class="hidden" onchange="setEnded(this.value)" title="A title has ended when its total number of chapters is known">
-      <option value="">Ended or not</option>
-      <option value="true">Ended</option>
-      <option value="false">Ongoing</option>
-    </select>
+    <select id="stateSelect" onchange="setState(this.value)" aria-label="Axed, ended or ongoing"></select>
     <button id="checkEndedBtn" class="btn-filter hidden" onclick="checkEnded()"></button>
     <button id="adultBtn" class="btn-filter" onclick="toggleHideAdult()">Hide 18+</button>
     <label for="sortSelect" class="sort-label">Sort:</label>
@@ -268,7 +264,10 @@
 <div id="detailModal" class="modal-backdrop hidden">
   <div class="modal-box modal-detail">
     <button class="modal-close" onclick="closeModal('detailModal')">✕</button>
-    <button class="btn-adult" id="detailAdultBtn">18+</button>
+    <div class="detail-marks">
+      <button class="btn-adult" id="detailAdultBtn">18+</button>
+      <button class="btn-adult" id="detailAxedBtn">Axed</button>
+    </div>
     <div class="detail-layout">
       <div class="detail-poster-col">
         <div class="poster-spot">
@@ -398,7 +397,7 @@
 
 <script src="/js/lang.js?v=4"></script>
 <script src="/js/tabs.js?v=3"></script>
-<script src="/js/app.js?v=72"></script>
+<script src="/js/app.js?v=73"></script>
 <script src="/js/posters.js?v=7"></script>
 </body>
 </html>

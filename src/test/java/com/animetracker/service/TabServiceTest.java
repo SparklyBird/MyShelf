@@ -52,7 +52,7 @@ class TabServiceTest {
     @Test
     void everyTrackerStartsWithItsOwnTabs() {
         assertThat(names(Category.ANIME)).containsExactly("Watching", "Will Watch", "Finished", "Favorite", "Dropped");
-        assertThat(names(Category.READING)).containsExactly("Reading", "Will Read", "Finished", "Axed", "Dropped");
+        assertThat(names(Category.READING)).containsExactly("Reading", "Will Read", "Finished", "Dropped");
         assertThat(rows).isEmpty();   // nothing is stored until something changes
     }
 
@@ -133,7 +133,7 @@ class TabServiceTest {
 
         assertThat(code).isEqualTo("TAB_1");
         assertThat(created).extracting(TrackerTab::getName).containsExactly("On hold");
-        assertThat(names(Category.READING)).endsWith("On hold").hasSize(6);
+        assertThat(names(Category.READING)).endsWith("On hold").hasSize(5);
 
         tabs.discardEmpty(created);   // no title arrived in it after all
 
@@ -145,7 +145,7 @@ class TabServiceTest {
     void titlesInAnUnknownTabStayReachable() {
         when(animeRepository.findStatuses(Category.READING)).thenReturn(List.of(AnimeStatus.FAVORITE));
 
-        TabDto last = tabs.tabs(Category.READING).get(5);
+        TabDto last = tabs.tabs(Category.READING).get(4);
 
         assertThat(last.getName()).isEqualTo("Favorite");
         assertThat(last.isLeftover()).isTrue();
@@ -157,10 +157,10 @@ class TabServiceTest {
             rows.clear();
             List<TabDto> saved = tabs.save(Category.READING, request(with(tabs.tabs(Category.READING), added(name)), Map.of()));
 
-            assertThat(saved.get(5).getCode()).isEqualTo(AnimeStatus.FAVORITE);
-            assertThat(saved.get(5).getName()).isEqualTo(name);
-            assertThat(saved.get(5).isBuiltIn()).isFalse();   // so it can be removed again
-            assertThat(saved.get(5).isLeftover()).isFalse();
+            assertThat(saved.get(4).getCode()).isEqualTo(AnimeStatus.FAVORITE);
+            assertThat(saved.get(4).getName()).isEqualTo(name);
+            assertThat(saved.get(4).isBuiltIn()).isFalse();   // so it can be removed again
+            assertThat(saved.get(4).isLeftover()).isFalse();
         }
         rejectedIn(Category.READING, "already has", with(tabs.tabs(Category.READING), added("Favorite")), Map.of());
         rejected("already has a tab for favorites: \"Favorite\"", with(tabs.tabs(Category.ANIME), added("Favorites")), Map.of());
@@ -170,13 +170,13 @@ class TabServiceTest {
     void renamingAnAddedTabToFavorites_worksOnlyWhileItIsEmpty() {
         tabs.save(Category.READING, request(with(tabs.tabs(Category.READING), added("Best")), Map.of()));
         List<TabDto> renamed = tabs.tabs(Category.READING);
-        renamed.get(5).setName("Favorites");
+        renamed.get(4).setName("Favorites");
 
         when(animeRepository.countByCategoryAndStatus(Category.READING, "TAB_1")).thenReturn(3L, 0L);
         rejectedIn(Category.READING, "holds copies", renamed, Map.of());
 
-        assertThat(tabs.save(Category.READING, request(renamed, Map.of())).get(5).getCode()).isEqualTo(AnimeStatus.FAVORITE);
-        assertThat(rows).hasSize(6);
+        assertThat(tabs.save(Category.READING, request(renamed, Map.of())).get(4).getCode()).isEqualTo(AnimeStatus.FAVORITE);
+        assertThat(rows).hasSize(5);
 
         List<TabDto> builtIn = tabs.tabs(Category.SCREEN);
         builtIn.get(0).setName("Favorites");
@@ -202,7 +202,7 @@ class TabServiceTest {
         when(animeRepository.findByCategoryAndRussianNameIgnoreCase(any(), any()))
                 .thenAnswer(call -> "Tower".equals(call.getArgument(1)) ? List.of(title, copy) : List.of(only));
 
-        tabs.save(Category.READING, request(tabs.tabs(Category.READING).subList(0, 5), Map.of(AnimeStatus.FAVORITE, AnimeStatus.WATCHING)));
+        tabs.save(Category.READING, request(tabs.tabs(Category.READING).subList(0, 4), Map.of(AnimeStatus.FAVORITE, AnimeStatus.WATCHING)));
 
         verify(animeRepository).deleteAll(List.of(copy));
         verify(animeRepository).moveTitles(Category.READING, AnimeStatus.FAVORITE, AnimeStatus.WATCHING);
@@ -218,7 +218,7 @@ class TabServiceTest {
         assertThat(tabs.codeFor(Category.ANIME, "Favorites", "x", created)).isEqualTo(AnimeStatus.FAVORITE);
 
         assertThat(created).extracting(TrackerTab::getName).containsExactly("Favorites");
-        assertThat(names(Category.READING)).endsWith("Favorites").hasSize(6);
+        assertThat(names(Category.READING)).endsWith("Favorites").hasSize(5);
         assertThat(names(Category.ANIME)).hasSize(5);
     }
 

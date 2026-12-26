@@ -63,13 +63,13 @@ final class TableFormats {
 
     private static final String[] HEADERS = {
             "Title", "Japanese title", "Status", "Rating", "Year",
-            "Watched", "Episodes", "Genres", "Image", "Description", "Category", "Type", "18+"};
-    private static final int[] WIDTHS = {44, 36, 14, 8, 8, 9, 9, 32, 30, 80, 12, 10, 6};
+            "Watched", "Episodes", "Genres", "Image", "Description", "Category", "Type", "18+", "Axed"};
+    private static final int[] WIDTHS = {44, 36, 14, 8, 8, 9, 9, 32, 30, 80, 12, 10, 6, 7};
 
     /** Canonical column names understood by the CSV row mapper in AnimeService. */
     private static final String[] CANONICAL = {
             "russianName", "japaneseName", "status", "rating", "year",
-            "episodesWatched", "episodeCount", "genres", "imagePath", "description", "category", "kind", "adult"};
+            "episodesWatched", "episodeCount", "genres", "imagePath", "description", "category", "kind", "adult", "axed"};
 
     // cellXfs indexes in STYLES
     private static final int S_DEFAULT = 0, S_HEADER = 1, S_CENTER = 2, S_RATING = 3, S_STATUS_BASE = 4;   // one style per tab, then plain text
@@ -223,6 +223,7 @@ final class TableFormats {
             if (a.getCategory() != null) text(s, 10, row, a.getCategory().name(), S_CENTER);
             text(s, 11, row, a.getKind(), S_CENTER);
             if (Boolean.TRUE.equals(a.getAdult())) text(s, 12, row, "yes", S_CENTER);
+            if (Boolean.TRUE.equals(a.getAxed())) text(s, 13, row, "yes", S_CENTER);
             s.append("</row>");
             row++;
         }

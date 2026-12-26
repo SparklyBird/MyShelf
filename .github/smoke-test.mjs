@@ -70,7 +70,7 @@ async function step(name, run) {
 const TITLES = [
   { category: 'ANIME', status: 'WATCHED', russianName: 'Наруто', japaneseName: 'Naruto', genres: ['Экшен'] },
   { category: 'ANIME', status: 'FAVORITE', russianName: 'Наруто', japaneseName: 'Naruto' },
-  { category: 'READING', status: 'AXED', russianName: 'Tower Hunter', japaneseName: '탑 사냥꾼', kind: 'MANHWA', adult: true },
+  { category: 'READING', status: 'WATCHED', russianName: 'Tower Hunter', japaneseName: '탑 사냥꾼', kind: 'MANHWA', adult: true, axed: true },
   { category: 'SCREEN', status: 'WATCHING', russianName: 'Во все тяжкие', japaneseName: 'Breaking Bad', kind: 'SERIES', episodeCount: 62 },
 ];
 const POSTER = 'https://example.com/poster.jpg';
@@ -118,8 +118,8 @@ try {
     await checkSaved();
   });
   await step('hides 18+ titles', async () => {
-    assert.equal((await json('GET', '/api/anime/counts?category=READING&hideAdult=true')).AXED ?? 0, 0);
-    assert.equal((await json('GET', '/api/anime/counts?category=READING')).AXED, 1);
+    assert.equal((await json('GET', '/api/anime/counts?category=READING&hideAdult=true')).WATCHED, 0);
+    assert.equal((await json('GET', '/api/anime/counts?category=READING')).WATCHED, 1);
   });
   await step('exports every format', async () => {
     for (const format of ['json', 'csv', 'txt', 'xlsx']) {

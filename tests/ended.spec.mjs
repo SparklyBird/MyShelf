@@ -17,16 +17,15 @@ test('every title in Reading says if it has ended, by its number of chapters', a
   await app.addAll([book('Done', 'WATCHING', { episodeCount: 156, episodesWatched: 126 }), book('Going on', 'WATCHING', { episodesWatched: 50 }), book('Not started', 'WATCHING')]);
   await page.goto(app.url);
   await expect(card(page, 'Аниме').locator('.item-meta-line')).toHaveText('25 ep.');
-  await expect(page.locator('#endedSelect')).toBeHidden();
   await expect(check(page)).toBeHidden();
 
   await openTracker(page, 'READING');
   await expect(card(page, 'Done').locator('.item-meta-line')).toHaveText('156 / 126 ch.Ended');
   await expect(card(page, 'Going on').locator('.item-meta-line')).toHaveText('? / 50 ch.Ongoing');
   await expect(card(page, 'Not started').locator('.item-meta-line')).toHaveText('Ongoing');
-  await page.locator('#endedSelect').selectOption('Ended');
+  await page.locator('#stateSelect').selectOption('Ended');
   await expect(names(page)).toHaveText(['Done']);
-  await page.locator('#endedSelect').selectOption('Ongoing');
+  await page.locator('#stateSelect').selectOption('Ongoing');
   await expect(names(page)).toHaveText(['Going on', 'Not started']);
   await page.locator('#searchInput').fill('o');
   await expect(names(page)).toHaveText(['Going on', 'Not started']);
@@ -34,7 +33,7 @@ test('every title in Reading says if it has ended, by its number of chapters', a
   await openTracker(page, 'ANIME');
   await expect(names(page), 'the filter stays in Reading').toHaveText(['Аниме']);
   await openTracker(page, 'READING');
-  await expect(page.locator('#endedSelect')).toHaveValue('');
+  await expect(page.locator('#stateSelect')).toHaveValue('');
   await expect(names(page)).toHaveCount(3);
   await openDetail(page, 'Done');
   await expect(page.locator('#detailEpisodes')).toHaveText('156 / 126 ch. · Ended');
@@ -66,7 +65,7 @@ test('the check finds titles that have ended since they were added', async ({ pa
   for (const name of ['Under One Roof', 'Nobody knows it', 'Berserk']) expect((await app.title(name, 'READING')).episodeCount, name).toBeNull();
   expect(app.outside.searches.filter(s => /Known/.test(s)), 'an ended title is not asked again').toEqual([]);
 
-  await page.locator('#endedSelect').selectOption('');
+  await page.locator('#stateSelect').selectOption('');
   await check(page).click();
   await expect(toast(page)).toHaveText('Checked 3, nothing new has ended');
 });

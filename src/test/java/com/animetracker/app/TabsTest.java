@@ -26,7 +26,7 @@ class TabsTest extends RunningApp {
     void everyTrackerStartsWithItsOwnTabs() {
         JsonNode all = get("/api/tabs").json();
         assertThat(all.findValuesAsText("name")).containsExactly("Watching", "Will Watch", "Finished", "Favorite", "Dropped",
-                "Reading", "Will Read", "Finished", "Axed", "Dropped", "Watching", "Will Watch", "Finished", "Favorite", "Dropped");
+                "Reading", "Will Read", "Finished", "Dropped", "Watching", "Will Watch", "Finished", "Favorite", "Dropped");
     }
 
     @Test
@@ -45,7 +45,7 @@ class TabsTest extends RunningApp {
         assertThat(save("ANIME", list, Map.of()).status()).as("a tab with titles must not vanish").isEqualTo(400);
         assertThat(save("ANIME", list, Map.of(added, "DROPPED")).status()).isEqualTo(200);
         assertThat(namesIn("ANIME", "DROPPED")).containsExactly("Наруто");
-        assertThat(list("READING")).hasSize(5);
+        assertThat(list("READING")).hasSize(4);
     }
 
     @Test
@@ -67,10 +67,11 @@ class TabsTest extends RunningApp {
 
     @Test
     void titlesOfAMissingTabStayReachable() {
-        add("Старый тайтл", "AXED");   // Anime has no such tab
-        JsonNode tab = get("/api/tabs").json().get("ANIME").get(5);
-        assertThat(tab.get("code").asText()).isEqualTo("AXED");
+        add("Старый тайтл", "FAVORITE", "category", "READING");   // Reading has no such tab
+        JsonNode tab = get("/api/tabs").json().get("READING").get(4);
+        assertThat(tab.get("code").asText()).isEqualTo("FAVORITE");
         assertThat(tab.get("leftover").asBoolean()).isTrue();
-        assertThat(get("/api/anime/export/txt").text()).contains("Старый тайтл");
+        assertThat(get("/api/anime/export/txt?category=READING").text()).contains("Старый тайтл");
+        assertThat(post("/api/anime", title("Тайтл", "AXED", "category", "READING")).status()).as("not a tab any more").isEqualTo(400);
     }
 }

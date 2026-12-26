@@ -77,7 +77,7 @@ final class TxtFormat {
 
     private static final Set<String> LABELS = Set.of(
             "japanese", "original", "rating", "year", "episodes", "genres", "image", "description", "status",
-            "category", "type", "adult");
+            "category", "type", "adult", "axed");
 
     private static final Pattern FIELD_LINE = Pattern.compile("^\\s+([A-Za-z]+)\\s*:[ \\t]?(.*)$");
     private static final Pattern COUNT_SUFFIX = Pattern.compile("\\s*\\(\\d+\\)\\s*$");
@@ -128,6 +128,7 @@ final class TxtFormat {
         if (a.getCategory() != null && a.getCategory() != Category.ANIME) field(sb, "Category", a.getCategory().name());
         if (a.getKind() != null) field(sb, "Type", a.getKind());
         if (Boolean.TRUE.equals(a.getAdult())) field(sb, "Adult", "yes");
+        if (Boolean.TRUE.equals(a.getAxed())) field(sb, "Axed", "yes");
 
         String description = a.getDescription() == null ? ""
                 : a.getDescription().replace("\r\n", "\n").replace('\r', '\n').strip();
@@ -272,6 +273,7 @@ final class TxtFormat {
                 case "image":       current.setImagePath(dashToNull(value)); break;
                 case "type":        current.setKind(dashToNull(value)); break;
                 case "adult":       current.setAdult(value.equalsIgnoreCase("yes")); break;
+                case "axed":        current.setAxed(value.equalsIgnoreCase("yes")); break;
                 case "category":
                     for (Category c : Category.values()) {
                         if (c.name().equalsIgnoreCase(value)) current.setCategory(c);

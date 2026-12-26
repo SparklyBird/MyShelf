@@ -35,11 +35,11 @@ class FilesTest extends RunningApp {
             "SCREEN,json", "SCREEN,csv", "SCREEN,txt", "SCREEN,xlsx"})
     void aBackupBringsEverythingBack(String tracker, String format) {
         List<Map<String, Object>> added = put("/api/tabs?category=" + tracker, Map.of("tabs", withTab(tracker, "On hold"))).status() == 200 ? new ArrayList<>() : null;
-        String hold = get("/api/tabs").json().get(tracker).get(5).get("code").asText();
+        String hold = get("/api/tabs").json().get(tracker).get(tracker.equals("READING") ? 4 : 5).get("code").asText();
         String kind = tracker.equals("READING") ? "MANHUA" : tracker.equals("SCREEN") ? "SERIES" : null;
         for (String name : TRICKY) added.add(title(name, "WATCHING", "category", tracker));
         added.add(title("Всё сразу", "DROPPED", "category", tracker, "japaneseName", "All, \"at\" once", "rating", 0.5, "genres", List.of("Драма", "Моя метка"),
-                "description", TEXT, "year", 1942, "episodeCount", 1200, "episodesWatched", 0, "imagePath", "https://example.com/a,b;c.jpg?d=1&e=2", "adult", true, "kind", kind));
+                "description", TEXT, "year", 1942, "episodeCount", 1200, "episodesWatched", 0, "imagePath", "https://example.com/a,b;c.jpg?d=1&e=2", "adult", true, "axed", true, "kind", kind));
         added.add(title("Только просмотрено", hold, "category", tracker, "episodesWatched", 7, "rating", 5));
         added.add(title("Дюна", "WATCHED", "category", tracker, "year", 1984));
         added.add(title("Дюна", "WATCHED", "category", tracker, "year", 2021));
@@ -59,6 +59,27 @@ class FilesTest extends RunningApp {
         assertThat(after.keySet()).isEqualTo(before.keySet());
         before.forEach((tab, list) -> assertThat(after.get(tab)).as(tab).containsExactlyElementsOf(list));
         assertThat(importFile("ANIME", "backup." + format, file.bytes()).json().get("imported").asInt()).as("added by a second import").isZero();
+    }
+
+    /** Files written when Axed was a tab of Reading. */
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+            "a.json|[{\"russianName\":\"Tower\",\"status\":\"AXED\",\"episodeCount\":45},{\"russianName\":\"Other\",\"status\":\"WATCHED\"}]",
+            "a.csv|russianName,status,episodeCount\\nTower,AXED,45\\nOther,WATCHED,",
+            "a.txt|# Axed (1)\\nTower\\n  Episodes : — / 45\\n# Finished (1)\\nOther"})
+    void oldBackupsPutAxedTitlesIntoFinished(String name, String content) {
+        assertThat(importFile("READING", name, content.replace("\\n", "\n")).json().get("imported").asInt()).isEqualTo(2);
+        assertThat(namesIn("READING", "WATCHED")).containsExactly("Tower", "Other");
+        assertThat(names(get("/api/anime?category=READING&status=WATCHED&state=AXED").json().get("content"))).containsExactly("Tower");
+        assertThat(get("/api/tabs").json().get("READING")).hasSize(4);
+    }
+
+    @Test
+    void anOwnTabNamedAxedIsStillATab() {
+        put("/api/tabs?category=READING", Map.of("tabs", withTab("READING", "Axed")));
+        importFile("READING", "a.csv", "russianName,status\nTower,Axed");
+        String code = get("/api/tabs").json().get("READING").get(4).get("code").asText();
+        assertThat(namesIn("READING", code)).containsExactly("Tower");
     }
 
     private List<Object> withTab(String tracker, String name) {

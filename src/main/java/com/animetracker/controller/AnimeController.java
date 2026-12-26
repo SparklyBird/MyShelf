@@ -120,6 +120,12 @@ public class AnimeController {
         return ResponseEntity.ok(animeService.setAdult(id, value));
     }
 
+    @PutMapping("/{id}/axed")
+    public ResponseEntity<AnimeResponse> setAxed(@PathVariable Long id, @RequestParam boolean value) {
+        log.info("PUT /api/anime/{}/axed value={}", id, value);
+        return ResponseEntity.ok(animeService.setAxed(id, value));
+    }
+
     @PutMapping("/{id}/poster")
     public ResponseEntity<AnimeResponse> setPoster(@PathVariable Long id, @RequestBody Map<String, String> body) {
         log.info("PUT /api/anime/{}/poster", id);

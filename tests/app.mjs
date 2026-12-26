@@ -9,7 +9,7 @@ import { OutsideServices, PICTURE } from './outside-services.mjs';
 
 const TARGET = resolve(fileURLToPath(import.meta.url), '../../target');
 const JAVA = process.env.JAVA_HOME ? join(process.env.JAVA_HOME, 'bin', 'java') : 'java';
-const BUILT_IN = ['WATCHING', 'WILL_WATCH', 'WATCHED', 'FAVORITE', 'AXED', 'DROPPED'];   // in the order a new library has them
+const BUILT_IN = ['WATCHING', 'WILL_WATCH', 'WATCHED', 'FAVORITE', 'DROPPED'];   // in the order a new library has them
 
 class App {
   log = '';

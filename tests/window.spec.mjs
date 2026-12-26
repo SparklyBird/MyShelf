@@ -99,7 +99,7 @@ test.describe('on a phone', () => {
       };
       await expect(cards(page)).toHaveCount(2);
       await fits('the list');
-      await reachable('#logoBtn', '#searchInput', '#langBtn', '#addBtn', '#exitBtn', '#sortSelect', '#exportBtn', '#filterToggleBtn', '#noImageBtn', '.anime-item .item-title', '.item-act.autofill');
+      await reachable('#logoBtn', '#searchInput', '#langBtn', '#addBtn', '#exitBtn', '#stateSelect', '#sortSelect', '#exportBtn', '#filterToggleBtn', '#noImageBtn', '.anime-item .item-title', '.item-act.autofill');
       await page.locator('#filterToggleBtn').click();
       await reachable('#filterSidebar', '.btn-apply');
       await page.locator('#filterToggleBtn').click();
@@ -107,6 +107,7 @@ test.describe('on a phone', () => {
       await openDetail(page, long);
       await fits('the detail window');
       await reachable('#detailModal .modal-close', '#detailModal .poster-btn', '#detailRussian', '#detailEditBtn', '#detailDeleteBtn', '#detailMoveSelect');
+      await reachable('#detailAxedBtn');
       if (category !== 'SCREEN') await reachable('#detailAdultBtn');
       await page.locator('#detailEditBtn').click();
       await expect(page.locator('#editModal')).toBeVisible();

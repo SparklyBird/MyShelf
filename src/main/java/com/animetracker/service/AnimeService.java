@@ -104,6 +104,11 @@ public class AnimeService {
         return change(findById(id), anime -> anime.setAdult(adult));
     }
 
+    @Transactional
+    public AnimeResponse setAxed(Long id, boolean axed) {
+        return change(findById(id), anime -> anime.setAxed(axed));
+    }
+
     /** Unlike the lists, this also says which entry is the same title in Favorites, or the title of a favorite. */
     @Transactional(readOnly = true)
     public AnimeResponse getById(Long id) {
@@ -207,7 +212,7 @@ public class AnimeService {
     private static final List<String> CSV_HEADER = List.of(
             "russianName", "japaneseName", "status", "rating", "genres",
             "year", "episodeCount", "episodesWatched", "description", "imagePath",
-            "category", "kind", "adult");
+            "category", "kind", "adult", "axed");
 
     /** Bare title lists carry no section, so they land here. */
     private static final String DEFAULT_IMPORT_STATUS = AnimeStatus.WILL_WATCH;
@@ -251,6 +256,12 @@ public class AnimeService {
         Map<String, String> codes = new java.util.HashMap<>();
         parsed.forEach(r -> r.setStatus(codes.computeIfAbsent(r.getCategory() + "|" + r.getStatus(),
                 key -> tabService.codeFor(r.getCategory(), r.getStatus(), DEFAULT_IMPORT_STATUS, newTabs))));
+
+        // files from the time when Axed was a tab
+        parsed.stream().filter(r -> AnimeStatus.AXED.equals(r.getStatus())).forEach(r -> {
+            r.setStatus(AnimeStatus.WATCHED);
+            r.setAxed(true);
+        });
 
         // English genre names are accepted, but stored under the usual ones
         parsed.forEach(r -> r.setGenres(Genres.toStored(r.getGenres(), r.getCategory())));
@@ -348,7 +359,8 @@ public class AnimeService {
               .append(csv(a.getImagePath())).append(',')
               .append(csv(a.getCategory() == null ? null : a.getCategory().name())).append(',')
               .append(csv(a.getKind())).append(',')
-              .append(csv(Boolean.TRUE.equals(a.getAdult()) ? "yes" : null)).append("\r\n");
+              .append(csv(Boolean.TRUE.equals(a.getAdult()) ? "yes" : null)).append(',')
+              .append(csv(Boolean.TRUE.equals(a.getAxed()) ? "yes" : null)).append("\r\n");
         }
         return sb.toString();
     }
@@ -394,8 +406,8 @@ public class AnimeService {
             r.setImagePath(blankToNull(cell(row, header, "imagepath")));
             r.setCategory(parseCategory(cell(row, header, "category")));
             r.setKind(blankToNull(cell(row, header, "kind")));
-            String adult = blankToNull(cell(row, header, "adult"));
-            r.setAdult(adult == null ? null : adult.equalsIgnoreCase("yes") || adult.equalsIgnoreCase("true"));
+            r.setAdult(parseMark(cell(row, header, "adult")));
+            r.setAxed(parseMark(cell(row, header, "axed")));
             out.add(r);
         }
         return out;
@@ -481,6 +493,11 @@ public class AnimeService {
     private Double parseDouble(String value) {
         try { return value == null || value.isBlank() ? null : Double.valueOf(value.trim().replace(',', '.')); }
         catch (NumberFormatException e) { return null; }
+    }
+
+    private Boolean parseMark(String value) {
+        String mark = blankToNull(value);
+        return mark == null ? null : mark.equalsIgnoreCase("yes") || mark.equalsIgnoreCase("true");
     }
 
     private static Category categoryOf(AnimeRequest request) {

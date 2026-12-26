@@ -24,6 +24,7 @@ public class AnimeMapper {
                 .status(animeRequest.getStatus())
                 .category(animeRequest.getCategory() == null ? Category.ANIME : animeRequest.getCategory())
                 .adult(Boolean.TRUE.equals(animeRequest.getAdult()))
+                .axed(Boolean.TRUE.equals(animeRequest.getAxed()))
                 .kind(blankToNull(animeRequest.getKind()))
                 .rating(animeRequest.getRating())
                 .genres(joinGenres(animeRequest.getGenres()))
@@ -43,6 +44,7 @@ public class AnimeMapper {
         response.setStatus(anime.getStatus());
         response.setCategory(anime.getCategory());
         response.setAdult(anime.isAdult());
+        response.setAxed(anime.isAxed());
         response.setKind(anime.getKind());
         response.setRating(anime.getRating());
         response.setGenres(splitGenres(anime.getGenres()));
@@ -62,6 +64,7 @@ public class AnimeMapper {
         anime.setStatus(animeRequest.getStatus());
         if (animeRequest.getCategory() != null) anime.setCategory(animeRequest.getCategory());
         if (animeRequest.getAdult() != null) anime.setAdult(animeRequest.getAdult());
+        if (animeRequest.getAxed() != null) anime.setAxed(animeRequest.getAxed());
         if (animeRequest.getKind() != null) anime.setKind(blankToNull(animeRequest.getKind()));
         anime.setRating(animeRequest.getRating());
         anime.setGenres(joinGenres(animeRequest.getGenres()));
@@ -81,6 +84,7 @@ public class AnimeMapper {
         copy(before, after, to, Anime::getJapaneseName, Anime::setJapaneseName);
         copy(before, after, to, Anime::getCategory, Anime::setCategory);
         copy(before, after, to, Anime::isAdult, Anime::setAdult);
+        copy(before, after, to, Anime::isAxed, Anime::setAxed);
         copy(before, after, to, Anime::getKind, Anime::setKind);
         copy(before, after, to, Anime::getRating, Anime::setRating);
         copy(before, after, to, Anime::getGenres, Anime::setGenres);

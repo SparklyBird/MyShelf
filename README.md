@@ -44,7 +44,7 @@ Click the logo to switch. Each tracker has its own lists, counts, and accent col
 | Tracker | What it holds | Tabs to start with | Info comes from |
 |---------|---------------|-------|-----------------|
 | 🎌 **Anime** | Anime series and movies | Watching, Will Watch, Finished, Favorite, Dropped | MyAnimeList, Shikimori, AniList |
-| 📖 **Reading** | Manga, manhwa, manhua | Reading, Will Read, Finished, Axed, Dropped | AniList, MangaDex |
+| 📖 **Reading** | Manga, manhwa, manhua | Reading, Will Read, Finished, Dropped | AniList, MangaDex |
 | 🎬 **Movies & Series** | Movies and TV series | Watching, Will Watch, Finished, Favorite, Dropped | TMDB *(free key needed)* |
 
 ### Auto-fill
@@ -61,10 +61,10 @@ Click the logo to switch. Each tracker has its own lists, counts, and accent col
 
 - **Tabs like in a browser** — drag to reorder, right-click to rename, recolor, or remove, **+** to add your own (up to 20 in each tracker). Removing an added tab asks where its titles should go; the built-in ones can be renamed, but not removed
 - **⭐ Favorite toggle** — add or remove a title from Favorites with one click in the detail modal. Anime and Movies & Series have it from the start; in Reading, add a tab named **Favorites** and the button appears
-- **🪓 Axed list** — for manga and manhwa that were cancelled and won't continue (Reading)
+- **🪓 Axed mark** — mark a title that was cancelled and won't get a real ending, with the button under 18+ in the detail modal. It stays in its tab, usually **Finished**, says **Axed** in the list, and the filter shows only axed titles (all trackers). Older versions had an Axed tab: its titles move to Finished and get the mark by themselves
 - **🔞 18+ mark** — mark a title as 18+ in the detail modal, and hide marked titles with one button (Anime, Reading)
 - **Type filter** — Manga / Manhwa / Manhua, or Movie / Series
-- **🏁 Ended or ongoing** — in Reading, every title says which of the two it is: a known number of chapters means ended. Filter by it, or press **↻ Check ended** to find out from AniList and MangaDex which ongoing titles have ended since you added them
+- **🏁 Ended or ongoing** — in Reading, every title that is not axed says which of the two it is: a known number of chapters means ended. Filter by it, or press **↻ Check ended** to find out from AniList and MangaDex which ongoing titles have ended since you added them
 - **Filters and sorting** — by genre, year range, and minimum rating; they cover the whole tab, not only what is loaded, and search results too
 - **🔍 Grouped search** — search results organized by list with color-coded headers
 - **📊 Favorites stay in step** — a title and its Favorites entry share the name, rating, poster, and all other fields, and deleting the title removes both. Remakes with the same name are told apart by year

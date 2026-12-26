@@ -1,9 +1,9 @@
 import { test, expect, TRACKERS, openTracker, tab, names, cards } from './app.mjs';
 
 const EXPECTED = {
-  ANIME: { title: 'Anime Tracker', color: '#fe3635', tabs: ['Watching', 'Will Watch', 'Finished', 'Favorite', 'Dropped'], total: 'Episodes total', done: 'Watched ep.', original: 'Japanese Name', types: null, adult: true, search: 'Search MAL', noun: 'anime' },
-  READING: { title: 'Reading Tracker', color: '#913fe2', tabs: ['Reading', 'Will Read', 'Finished', 'Axed', 'Dropped'], total: 'Chapters total', done: 'Read ch.', original: 'Original Name', types: ['All types', 'Manga', 'Manhwa', 'Manhua'], adult: true, search: 'Search', noun: 'titles' },
-  SCREEN: { title: 'Movies & Series Tracker', color: '#2563eb', tabs: ['Watching', 'Will Watch', 'Finished', 'Favorite', 'Dropped'], total: 'Episodes total', done: 'Watched ep.', original: 'Original Name', types: ['All types', 'Movie', 'Series'], adult: false, search: 'Search TMDB', noun: 'titles' },
+  ANIME: { title: 'Anime Tracker', color: '#fe3635', tabs: ['Watching', 'Will Watch', 'Finished', 'Favorite', 'Dropped'], total: 'Episodes total', done: 'Watched ep.', original: 'Japanese Name', types: null, adult: true, states: ['Axed or not', 'Axed', 'Not axed'], search: 'Search MAL', noun: 'anime' },
+  READING: { title: 'Reading Tracker', color: '#913fe2', tabs: ['Reading', 'Will Read', 'Finished', 'Dropped'], total: 'Chapters total', done: 'Read ch.', original: 'Original Name', types: ['All types', 'Manga', 'Manhwa', 'Manhua'], adult: true, states: ['Ended or not', 'Ended', 'Ongoing', 'Axed'], search: 'Search', noun: 'titles' },
+  SCREEN: { title: 'Movies & Series Tracker', color: '#2563eb', tabs: ['Watching', 'Will Watch', 'Finished', 'Favorite', 'Dropped'], total: 'Episodes total', done: 'Watched ep.', original: 'Original Name', types: ['All types', 'Movie', 'Series'], adult: false, states: ['Axed or not', 'Axed', 'Not axed'], search: 'Search TMDB', noun: 'titles' },
 };
 
 for (const [tracker, wanted] of Object.entries(EXPECTED)) {
@@ -14,12 +14,13 @@ for (const [tracker, wanted] of Object.entries(EXPECTED)) {
       if (reloaded) await page.reload();
       await expect(page.locator('#logoBtn')).toContainText(wanted.title);
       await expect(page).toHaveTitle(wanted.title);
-      await expect(page.locator('.tab')).toHaveCount(5);
+      await expect(page.locator('.tab')).toHaveCount(wanted.tabs.length);
       expect((await page.locator('.tab').allInnerTexts()).map(t => t.replace(/\s*\d+$/, '').trim())).toEqual(wanted.tabs);
       expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim())).toBe(wanted.color);
       await expect(page.locator('#searchInput')).toHaveAttribute('placeholder', `Search ${wanted.noun}...`);
       await expect(page.locator('#adultBtn')).toBeVisible({ visible: wanted.adult });
       await expect(page.locator('#kindSelect')).toBeVisible({ visible: !!wanted.types });
+      expect(await page.locator('#stateSelect option').allInnerTexts()).toEqual(wanted.states);
       if (wanted.types) expect(await page.locator('#kindSelect option').allInnerTexts()).toEqual(wanted.types);
       await expect(page.locator('#listArea')).toContainText('Nothing here yet');
       await expect(page.locator('#resultCount')).toHaveText(`0 ${wanted.noun}`);
@@ -137,5 +138,5 @@ test('a slow start holds clicks back until the page is ready', async ({ page, ap
   await page.locator('#searchInput').fill('nothing like that');
   await expect(page.locator('#addBtn')).toBeEnabled();
   await openTracker(page, 'READING');
-  await expect(tab(page, 'AXED')).toBeVisible();
+  await expect(tab(page, 'WATCHED')).toBeVisible();
 });

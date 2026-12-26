@@ -25,6 +25,7 @@ public class AnimeResponse {
     private LocalDateTime updatedAt;
     private Category category;
     private Boolean adult;
+    private Boolean axed;
     private String kind;
 
     /** The same title in Favorites, or the title of a favorite. Only filled in for a single title. */

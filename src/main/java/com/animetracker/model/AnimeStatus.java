@@ -12,7 +12,7 @@ public final class AnimeStatus {
     /** Holds copies: a favorite also stays in its own tab. */
     public static final String FAVORITE = "FAVORITE";
     public static final String DROPPED = "DROPPED";
-    /** Reading only: cancelled by the author or publisher, no continuation. */
+    /** Not a tab any more: such titles are in Finished and have {@link Anime#isAxed()}. Old files and databases still have it. */
     public static final String AXED = "AXED";
 
     private AnimeStatus() {}

@@ -185,7 +185,7 @@ class TitlesTest extends RunningApp {
 
     @ParameterizedTest
     @CsvSource(delimiter = '|', nullValues = "-", value = {"-|New Old Plain", "genres=Экшен|New Old", "genres=Драма,Спорт|Old", "genres=Экше|-", "yearFrom=2000|New", "yearTo=2000|Old",
-            "yearFrom=1942&yearTo=1942|Old", "minRating=4|New", "minRating=0|New Old Plain", "noImage=true|Old Plain", "ended=true|New", "ended=false|Old Plain", "ended=|New Old Plain", "genres=Экшен&yearTo=1990&minRating=2|Old", "genres=Экшен&minRating=5|-"})
+            "yearFrom=1942&yearTo=1942|Old", "minRating=4|New", "minRating=0|New Old Plain", "noImage=true|Old Plain", "state=ENDED|New", "state=ONGOING|Old Plain", "state=|New Old Plain", "state=AXED|-", "state=NOT_AXED|New Old Plain", "genres=Экшен&yearTo=1990&minRating=2|Old", "genres=Экшен&minRating=5|-"})
     void filtersWorkOnTheWholeTabAndOnASearch(String filter, String expected) {
         add("Plain", "WATCHING");
         add("Old", "WATCHING", "year", 1942, "rating", 3, "genres", List.of("Экшен", "Драма"));
@@ -210,8 +210,36 @@ class TitlesTest extends RunningApp {
         assertThat(counts.get("WATCHING").asInt()).isEqualTo(2);
         assertThat(counts.get("DROPPED").asInt()).isEqualTo(1);
         assertThat(counts.get("WILL_WATCH").asInt()).isZero();
-        assertThat(get("/api/anime/counts?category=READING").json().has("AXED")).isTrue();
-        assertThat(counts.has("AXED")).isFalse();
+        assertThat(get("/api/anime/counts?category=READING").json().has("FAVORITE")).isFalse();
+        assertThat(counts.has("FAVORITE")).isTrue();
+    }
+
+    @Test
+    void axedIsAMarkOfItsOwn() {
+        long ended = add("Ended", "WATCHED", "category", "READING", "episodeCount", 90).get("id").asLong();
+        long axed = add("Axed", "WATCHED", "category", "READING", "episodeCount", 45, "axed", true).get("id").asLong();
+        add("Going on", "WATCHED", "category", "READING");
+        String list = "/api/anime?category=READING&status=WATCHED&state=";
+        assertThat(names(get(list + "AXED").json().get("content"))).containsExactly("Axed");
+        assertThat(names(get(list + "ENDED").json().get("content"))).containsExactly("Ended");
+        assertThat(names(get(list + "ONGOING").json().get("content"))).containsExactly("Going on");
+        assertThat(names(get(list + "NOT_AXED").json().get("content"))).containsExactly("Going on", "Ended");
+        assertThat(get(list + "nonsense").status()).isEqualTo(400);
+
+        // an edit that does not mention the mark leaves it alone
+        assertThat(put("/api/anime/" + axed, title("Axed", "DROPPED", "category", "READING")).json().get("axed").asBoolean()).isTrue();
+        assertThat(put("/api/anime/" + axed + "/axed?value=false", "").json().get("axed").asBoolean()).isFalse();
+        assertThat(put("/api/anime/" + ended + "/axed?value=true", "").json().get("axed").asBoolean()).isTrue();
+        assertThat(put("/api/anime/999999/axed?value=true", "").status()).isEqualTo(404);
+    }
+
+    @Test
+    void aFavoriteSharesTheAxedMark() {
+        JsonNode title = add("Firefly", "WATCHED", "category", "SCREEN"), favorite = add("Firefly", "FAVORITE", "category", "SCREEN");
+        put("/api/anime/" + title.get("id").asLong() + "/axed?value=true", "");
+        assertThat(read(favorite).get("axed").asBoolean()).isTrue();
+        put("/api/anime/" + favorite.get("id").asLong() + "/axed?value=false", "");
+        assertThat(read(title).get("axed").asBoolean()).isFalse();
     }
 
     // ─── search ───────────────────────────────────────────────

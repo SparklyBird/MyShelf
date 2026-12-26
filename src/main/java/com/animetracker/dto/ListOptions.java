@@ -20,12 +20,15 @@ public class ListOptions {
     private boolean hideAdult;
     private boolean noImage;
     private String kind;
-    private Boolean ended;            // only a finished manhwa has a known number of chapters
+    private State state;
     private List<String> genres = List.of();
     private Integer yearFrom;
     private Integer yearTo;
     private double minRating;
     private String sort = "date_desc";
+
+    /** Only a manhwa that has ended has a known number of chapters. An axed one has neither ended nor does it go on. */
+    public enum State { ENDED, ONGOING, AXED, NOT_AXED }
 
     public List<Anime> apply(List<Anime> titles) {
         return titles.stream().filter(this::matches).sorted(order()).collect(Collectors.toList());
@@ -35,11 +38,21 @@ public class ListOptions {
         return !(hideAdult && a.isAdult())
                 && !(noImage && a.getImagePath() != null)
                 && (kind == null || kind.isBlank() || kind.equals(a.getKind()))
-                && (ended == null || ended == (a.getEpisodeCount() != null && a.getEpisodeCount() > 0))
+                && (state == null || isIn(state, a))
                 && (genres.isEmpty() || a.getGenres() != null && Arrays.stream(a.getGenres().split(",")).anyMatch(genres::contains))
                 && (yearFrom == null || a.getYear() != null && a.getYear() >= yearFrom)
                 && (yearTo == null || a.getYear() != null && a.getYear() <= yearTo)
                 && rating(a) >= minRating;
+    }
+
+    private static boolean isIn(State state, Anime a) {
+        boolean hasEnd = a.getEpisodeCount() != null && a.getEpisodeCount() > 0;
+        switch (state) {
+            case AXED:     return a.isAxed();
+            case NOT_AXED: return !a.isAxed();
+            case ENDED:    return !a.isAxed() && hasEnd;
+            default:       return !a.isAxed() && !hasEnd;
+        }
     }
 
     private Comparator<Anime> order() {

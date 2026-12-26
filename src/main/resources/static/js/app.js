@@ -91,7 +91,7 @@ const searchLabel = () => isScreen() ? 'Search TMDB' : isReading() ? 'Search' : 
 // MangaDex refuses covers embedded in other sites, so they are fetched by our own server
 const coverSrc = url => (url || '').replace(/^https:\/\/(uploads\.)?mangadex\.org\/covers\//, '/api/reading/cover/');
 
-const S = { status:'WATCHING', sort:'date_desc', query:'', list:[], editing:null, detailId:null, noImageOnly:false, ended:'', checking:null,
+const S = { status:'WATCHING', sort:'date_desc', query:'', list:[], editing:null, detailId:null, noImageOnly:false, state:'', checking:null,
   category: CATEGORY_CFG[loadPref('category')] ? loadPref('category') : 'ANIME',
   hideAdult: loadPref('hideAdult') === '1', kind:'', formAdult:null, formNo:0 };
 const F = { genres:new Set(), yearFrom:null, yearTo:null, minRating:0 };
@@ -156,7 +156,7 @@ function applyCategory() {
   document.getElementById('kindRow').classList.toggle('hidden', !kinds.length);
   document.getElementById('kindSelect').replaceChildren(new Option('All types', ''), ...kinds.map(([v, t]) => new Option(t, v)));
   document.getElementById('fKind').replaceChildren(new Option('Unknown', ''), ...kinds.map(([v, t]) => new Option(t, v)));
-  $('endedSelect').classList.toggle('hidden', !isReading());
+  $('stateSelect').replaceChildren(...stateOptions().map(([v, t]) => new Option(t, v)));
   $('checkEndedBtn').classList.toggle('hidden', !isReading());
   $('fEpisodeCount').placeholder = isReading() ? 'empty = ongoing' : '12';
   if (!S.checking) showChecking();
@@ -173,8 +173,8 @@ function applyCategory() {
 
 function switchCategory(category) {
   document.getElementById('catMenu').classList.add('hidden');
-  S.category = category; S.kind = ''; S.ended = '';
-  $('kindSelect').value = $('endedSelect').value = '';
+  S.category = category; S.kind = ''; S.state = '';
+  $('kindSelect').value = '';
   savePref('category', category);
   $('tabsRow').replaceChildren();   // its numbers belong to the other tracker
   applyCategory();
@@ -210,6 +210,22 @@ function updateAdultButton(anime) {
       showToast(saved.adult ? 'Marked 18+' : '18+ mark removed', 'success');
       await Promise.all([loadCounts(), refreshList(true)]);
     } catch (e) { showError('Could not change 18+ mark: ' + e.message); }
+  };
+}
+
+function updateAxedButton(anime) {
+  const btn = $('detailAxedBtn');
+  btn.classList.toggle('on', !!anime.axed);
+  btn.title = anime.axed ? 'Marked as axed. Click to unmark' : 'Mark as axed: cancelled, there will be no real ending';
+  btn.onclick = async () => {
+    try {
+      const saved = await api('PUT', `/api/anime/${anime.id}/axed?value=${!anime.axed}`);
+      anime.axed = saved.axed;
+      updateAxedButton(anime);
+      $('detailEpisodes').textContent = progressLine(anime);
+      showToast(saved.axed ? 'Marked as axed' : 'Axed mark removed', 'success');
+      await refreshList(true);
+    } catch (e) { showError('Could not change axed mark: ' + e.message); }
   };
 }
 
@@ -257,7 +273,7 @@ function listUrl(path, more) {
   if (S.hideAdult && has18()) p.set('hideAdult', 'true');
   if (S.noImageOnly) p.set('noImage', 'true');
   if (S.kind) p.set('kind', S.kind);
-  if (S.ended) p.set('ended', S.ended);
+  if (S.state) p.set('state', S.state);
   if (F.genres.size) p.set('genres', [...F.genres]);
   if (F.yearFrom) p.set('yearFrom', F.yearFrom);
   if (F.yearTo) p.set('yearTo', F.yearTo);
@@ -322,7 +338,7 @@ function renderList({ content, totalElements }) {
   S.list = content;
   showTotal(totalElements);
   if (content.length) $('listArea').replaceChildren(...content.map(createItem));
-  else showEmpty(filtersActive() || S.noImageOnly || S.kind || S.ended ? 'Nothing matches the filters' : 'Nothing here yet');
+  else showEmpty(filtersActive() || S.noImageOnly || S.kind || S.state ? 'Nothing matches the filters' : 'Nothing here yet');
 }
 
 // Results come from all tabs and are grouped by them. A favorite is a copy, so it is left out if its title was found as well.
@@ -352,8 +368,7 @@ function drawResults(n) {
 
 // Shows a changed title without reloading the list, unless a filter hides it now
 function updateCard(title) {
-  const wrongEnd = S.ended && (S.ended === 'true') !== !!title.episodeCount;
-  if (S.hideAdult && has18() && title.adult || S.noImageOnly && title.imagePath || wrongEnd) { loadCounts(); refreshList(true); return; }
+  if (S.hideAdult && has18() && title.adult || S.noImageOnly && title.imagePath || !hasState(title, S.state)) { loadCounts(); refreshList(true); return; }
   const i = S.list.findIndex(a => a.id === title.id);
   if (i !== -1) S.list[i] = title;
   document.querySelector(`.anime-item[data-id="${title.id}"]`)?.replaceWith(createItem(title));
@@ -501,7 +516,7 @@ function createItem(anime) {
   if(stars) metaParts.push(`<span class="item-stars">${stars}</span>`);
   if(anime.year) metaParts.push(`<span>${anime.year}</span>`);
   if(progressText(anime)) metaParts.push(`<span>${progressText(anime)}</span>`);
-  if(isBook(anime)) metaParts.push(`<span class="${releaseState(anime).toLowerCase()}">${releaseState(anime)}</span>`);
+  if(releaseState(anime)) metaParts.push(`<span class="${releaseState(anime).toLowerCase()}">${releaseState(anime)}</span>`);
 
   el.innerHTML=`
     <div class="item-poster poster-spot">${posterHtml(anime)}</div>
@@ -976,16 +991,20 @@ async function searchReading(query) {
   return items;
 }
 
-// ─── ENDED OR ONGOING (Reading) ───────────────────────────
-// Only a title that has ended gets a total number of chapters, so that number decides between the two.
-// The check asks AniList and MangaDex about all the others again.
-const isBook = title => title.category === 'READING';
-const releaseState = title => title.episodeCount ? 'Ended' : 'Ongoing';
+// ─── AXED, ENDED OR ONGOING ───────────────────────────────
+// Axed is a mark set by hand in every tracker. The other two are for Reading: only a title that has ended gets
+// a total number of chapters, so that number decides. The check asks AniList and MangaDex about the ongoing ones again.
+const releaseState = title => title.axed ? 'Axed' : title.category !== 'READING' ? '' : title.episodeCount ? 'Ended' : 'Ongoing';
+const progressLine = title => [progressText(title), releaseState(title)].filter(Boolean).join(' · ');
+const stateOptions = () => isReading() ? [['', 'Ended or not'], ['ENDED', 'Ended'], ['ONGOING', 'Ongoing'], ['AXED', 'Axed']]
+  : [['', 'Axed or not'], ['AXED', 'Axed'], ['NOT_AXED', 'Not axed']];
+const hasState = (title, state) => !state || (state === 'NOT_AXED' ? !title.axed : releaseState(title).toUpperCase() === state);
 
-function setEnded(value) {
+function setState(value) { S.state = $('stateSelect').value = value; refreshList(); }
+
+function showEnded() {
   if (!isReading()) switchCategory('READING');
-  S.ended = $('endedSelect').value = value;
-  refreshList();
+  setState('ENDED');
 }
 
 function showChecking(done, all) {
@@ -997,7 +1016,7 @@ async function ongoingTitles() {
   const found = [];
   for (const { code } of tabs().filter(t => t.code !== 'FAVORITE')) {   // a favorite follows its title
     for (let page = 0, data = {}; !data.last; page++) {
-      data = await api('GET', `/api/anime?${new URLSearchParams({ category: 'READING', status: code, ended: false, page, size: 500 })}`);
+      data = await api('GET', `/api/anime?${new URLSearchParams({ category: 'READING', status: code, state: 'ONGOING', page, size: 500 })}`);
       found.push(...data.content);
     }
   }
@@ -1046,7 +1065,7 @@ async function checkEnded() {
   finally { if (S.checking === run) { S.checking = null; showChecking(); } }
   if (ended.length) {
     const names = ended.slice(0, 12).map(esc).join('<br>') + (ended.length > 12 ? `<br>and ${ended.length - 12} more` : '');
-    askFirst(`<b>Ended since the last check: ${ended.length}</b><br><br>${names}`, 'Show ended', () => setEnded('true'));
+    askFirst(`<b>Ended since the last check: ${ended.length}</b><br><br>${names}`, 'Show ended', showEnded);
   }
 }
 
@@ -1236,7 +1255,7 @@ function populateDetail(anime) {
   $('detailStatusBadge').textContent = tabName;
   $('detailStatusBadge').style.cssText = `color:${tabColor};background:${tabColor}26`;
   $('detailYear').textContent = anime.year || '';
-  $('detailEpisodes').textContent = [progressText(anime), isBook(anime) && releaseState(anime)].filter(Boolean).join(' · ');
+  $('detailEpisodes').textContent = progressLine(anime);
   makeStars($('detailStars'), rating => rate(anime.id, rating)).set(anime.rating);
   $('detailSynopsis').textContent = anime.description || '';
   $('detailGenres').innerHTML = (anime.genres || []).map(g => `<span class="detail-genre-tag">${esc(genreName(g))}</span>`).join('');
@@ -1247,6 +1266,7 @@ function populateDetail(anime) {
   $('detailEditBtn').onclick = async () => { closeModal('detailModal'); await openEditModalById(anime.id); };
   $('detailDeleteBtn').onclick = () => confirmDelete(anime);
   updateAdultButton(anime);
+  updateAxedButton(anime);
   updateFavoriteButton(anime);
 }
 
@@ -1336,7 +1356,7 @@ function buildBody(a) {
   return { russianName:a.russianName, japaneseName:a.japaneseName, status:a.status,
     rating:a.rating, genres:a.genres, description:a.description, year:a.year,
     episodeCount:a.episodeCount, episodesWatched:a.episodesWatched, imagePath:a.imagePath,
-    category:a.category, adult:a.adult, kind:a.kind };
+    category:a.category, adult:a.adult, axed:a.axed, kind:a.kind };
 }
 
 // ─── QUESTIONS ────────────────────────────────────────────
